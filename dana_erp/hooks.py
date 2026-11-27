@@ -203,8 +203,8 @@ fixtures = [
 
 jenv = {
     "methods": [
-        "in_words_for_cheque:dana.api.in_words_for_cheque",
-        "amount_for_cheque:dana.api.amount_for_cheque"
+        "in_words_for_cheque:dana_erp.api.in_words_for_cheque",
+        "amount_for_cheque:dana_erp.api.amount_for_cheque"
     ]
 }
 
