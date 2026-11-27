@@ -5,6 +5,8 @@ from frappe import _
 import json
 from frappe.utils import cint
 
+from dana_erp.batch_utils import get_batch_balances
+
 @frappe.whitelist()
 def get_sales_person_by_sales_order(sales_order):
     """Fetch the Sales Person name from Sales Order"""
@@ -70,18 +72,9 @@ def get_batch_details(batch_no):
 
     item_code = batch_doc.item
 
-    warehouses = frappe.db.sql("""
-        SELECT
-            sle.warehouse,
-            SUM(sle.actual_qty) AS qty
-        FROM `tabStock Ledger Entry` sle
-        WHERE
-            sle.batch_no = %s
-            AND sle.item_code = %s
-            AND sle.is_cancelled = 0
-        GROUP BY sle.warehouse
-        HAVING qty != 0
-    """, (batch_no, item_code), as_dict=True)
+    warehouses = [
+        row for row in get_batch_balances(batch_no=batch_no, item_code=item_code) if row.qty
+    ]
 
     total_batch_qty = sum(flt(w.get("qty")) for w in warehouses)
 

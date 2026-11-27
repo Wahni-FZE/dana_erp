@@ -7,10 +7,18 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate
 
+from erpnext.stock.report.batch_wise_balance_history.batch_wise_balance_history import (
+    get_stock_ledger_entries,
+)
+
 
 def execute(filters=None):
-	if not filters: filters = {}
+	filters = frappe._dict(filters or {})
+	if not filters.from_date or not filters.to_date:
+		frappe.throw(_("From Date and To Date are required"))
 
+	filters.from_date = str(getdate(filters.from_date))
+	filters.to_date = str(getdate(filters.to_date))
 	if filters.from_date > filters.to_date:
 		frappe.throw(_("From Date must be before To Date"))
 
@@ -45,35 +53,6 @@ def get_columns(filters):
 		[_("UOM") + "::90"]
 
 	return columns
-
-
-def get_conditions(filters):
-	conditions = ""
-	if not filters.get("from_date"):
-		frappe.throw(_("'From Date' is required"))
-
-	if filters.get("to_date"):
-		conditions += " and posting_date <= '%s'" % filters["to_date"]
-	else:
-		frappe.throw(_("'To Date' is required"))
-
-	for field in ["item_code", "warehouse", "batch_no", "company"]:
-		if filters.get(field):
-			conditions += " and {0} = {1}".format(field, frappe.db.escape(filters.get(field)))
-
-	return conditions
-
-
-# get all details
-def get_stock_ledger_entries(filters):
-	conditions = get_conditions(filters)
-	return frappe.db.sql("""
-		select item_code, batch_no, warehouse, posting_date, sum(actual_qty) as actual_qty
-		from `tabStock Ledger Entry`
-		where is_cancelled = 0 and docstatus < 2 and ifnull(batch_no, '') != '' %s
-		group by voucher_no, batch_no, item_code, warehouse
-		order by item_code, warehouse""" %
-		conditions, as_dict=1)
 
 
 def get_item_warehouse_batch_map(filters, float_precision):

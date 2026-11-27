@@ -11,7 +11,7 @@ from datetime import datetime
 from frappe.utils import now
 from frappe.utils import get_link_to_form
 from six.moves import map
-from erpnext.stock.doctype.batch.batch import get_batch_qty
+from dana_erp.batch_utils import get_batch_balances
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_inter_company_purchase_invoice
 from erpnext.manufacturing.doctype.work_order.work_order import make_stock_entry
 from frappe.model.mapper import get_mapped_doc
@@ -114,7 +114,7 @@ def get_valid_batches():
     all_batches = frappe.get_list("Batch",{"disabled":0,"batch_qty":[">",0]})
     for batch in all_batches:
         qty = 0
-        warehouse_values = get_batch_qty(batch.name)
+        warehouse_values = get_batch_balances(batch_no=batch.name)
         for warehouse in warehouse_values:
             qty += warehouse["qty"]
         if qty > 0:
@@ -129,7 +129,7 @@ def get_valid_batches_of_item(item_code=None):
         qty = 0
         if item_code and item_code != frappe.get_value("Batch", batch.name, "item"):
             continue
-        warehouse_values = get_batch_qty(batch.name)
+        warehouse_values = get_batch_balances(batch_no=batch.name)
         for warehouse in warehouse_values:
             qty += warehouse["qty"]
         if qty > 0:
@@ -148,7 +148,7 @@ def create_stock_entry_finish(work_order):
 
 @frappe.whitelist()
 def get_batch_details(batch):
-    batch_qty = get_batch_qty(batch)
+    batch_qty = get_batch_balances(batch_no=batch)
     batch_details = frappe.get_value("Batch",batch,["item","item_name","batch_qty","stock_uom","manufacturing_date","expiry_date","batch_desc","booked_on","booked_for_salesperson"],as_dict=1)
     return {"batch_qty":batch_qty,"batch_details":batch_details}
 
@@ -298,7 +298,7 @@ def get_serial_no(serial_no):
 
 @frappe.whitelist()
 def warehouse_check(batch_no,stock_entry,warehouse):
-    batch_qty = get_batch_qty(batch_no)
+    batch_qty = get_batch_balances(batch_no=batch_no)
     for i in batch_qty:
         if (i["qty"]>0):
             bq = i["qty"]
@@ -316,7 +316,7 @@ def batch(batch_no,stock_entry,warehouse):
     item = frappe.get_doc("Item",batch_details.item)
     stock_doc = frappe.get_doc("Stock Entry",stock_entry)
     work_order = frappe.get_doc("Work Order",stock_doc.work_order)
-    batch_qty = get_batch_qty(batch_no)
+    batch_qty = get_batch_balances(batch_no=batch_no)
     selling = frappe.get_doc("Selling Settings")
     for i in batch_qty:
         if (i["qty"]>0):
@@ -343,7 +343,7 @@ def batch(batch_no,stock_entry,warehouse):
 @frappe.whitelist()
 def inter_company_sales_invoice_api(batch_no,ic_target_warehouse):
     date_time = parser.parse(now())
-    batch_qty = get_batch_qty(batch_no)
+    batch_qty = get_batch_balances(batch_no=batch_no)
     for i in batch_qty:
         if (i["qty"]>0):
             bq = i["qty"]

@@ -202,6 +202,9 @@ jinja = {
     "methods": [
         "dana_erp.api.in_words_for_cheque",
         "dana_erp.api.amount_for_cheque",
+        "dana_erp.batch_utils.get_row_batch_numbers",
+        "dana_erp.batch_utils.get_row_batch_quantities",
+        "dana_erp.batch_utils.get_row_serial_numbers",
     ]
 }
 

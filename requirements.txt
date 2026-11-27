@@ -1,5 +1,0 @@
-num2words
-openpyxl
-pandas
-python-dateutil~=2.8.1
-six
