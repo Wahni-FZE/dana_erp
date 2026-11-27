@@ -1,0 +1,79 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2023-10-21 09:55:41.694349",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "material",
+  "thickness_bmtmm",
+  "coil_no",
+  "order_request",
+  "total_weightkgs",
+  "total_lengthlm",
+  "total_areasqm",
+  "no_of_parts_in_exit"
+ ],
+ "fields": [
+  {
+   "fieldname": "material",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Material"
+  },
+  {
+   "fieldname": "thickness_bmtmm",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Thickness BMT/MM"
+  },
+  {
+   "fieldname": "coil_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Coil No."
+  },
+  {
+   "fieldname": "order_request",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Order Request"
+  },
+  {
+   "fieldname": "total_weightkgs",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Weight/Kgs"
+  },
+  {
+   "fieldname": "total_lengthlm",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Length/LM"
+  },
+  {
+   "fieldname": "total_areasqm",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Area/SqM"
+  },
+  {
+   "fieldname": "no_of_parts_in_exit",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "No. of parts in exit"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2023-10-23 15:28:50.379919",
+ "modified_by": "Administrator",
+ "module": "Dana",
+ "name": "CCL",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

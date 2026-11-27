@@ -1,0 +1,94 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2023-10-16 15:07:03.862389",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "profile",
+  "mark_no",
+  "top_sheet_length_mm",
+  "bottom_length__mm",
+  "color",
+  "cut_back",
+  "qty",
+  "total_sqm",
+  "lapping",
+  "remark"
+ ],
+ "fields": [
+  {
+   "fieldname": "profile",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Profile",
+   "options": "Profiles"
+  },
+  {
+   "fieldname": "mark_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mark No"
+  },
+  {
+   "fieldname": "top_sheet_length_mm",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Top Sheet Length (mm)"
+  },
+  {
+   "fieldname": "bottom_length__mm",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Bottom Length ( mm)"
+  },
+  {
+   "fieldname": "color",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Color"
+  },
+  {
+   "fieldname": "cut_back",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Cut Back"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Qty"
+  },
+  {
+   "fieldname": "total_sqm",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total SQM"
+  },
+  {
+   "fieldname": "lapping",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Lapping"
+  },
+  {
+   "fieldname": "remark",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Remark"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2023-10-16 15:13:06.158458",
+ "modified_by": "Administrator",
+ "module": "Dana",
+ "name": "Sandwich panels",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

@@ -1,0 +1,54 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:profile",
+ "creation": "2023-10-16 14:09:18.048533",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "profile",
+  "width"
+ ],
+ "fields": [
+  {
+   "fieldname": "profile",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Profile",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "in meters",
+   "fieldname": "width",
+   "fieldtype": "Float",
+   "label": "Width"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2023-10-25 10:35:58.367497",
+ "modified_by": "Administrator",
+ "module": "Dana",
+ "name": "Profiles",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "quick_entry": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

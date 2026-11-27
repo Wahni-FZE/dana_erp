@@ -1,0 +1,72 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2023-10-21 08:38:05.791461",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "material",
+  "description",
+  "slitted_width",
+  "slitted_nos",
+  "mother_coil_width",
+  "mother_coil_weight",
+  "slitted_coil_weight"
+ ],
+ "fields": [
+  {
+   "fieldname": "material",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Material"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Description"
+  },
+  {
+   "fieldname": "slitted_width",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Slitted width"
+  },
+  {
+   "fieldname": "slitted_nos",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Slitted NOS"
+  },
+  {
+   "fieldname": "mother_coil_width",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Mother coil width"
+  },
+  {
+   "fieldname": "mother_coil_weight",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Mother coil weight"
+  },
+  {
+   "fieldname": "slitted_coil_weight",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Slitted coil weight"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2023-10-23 14:22:10.925421",
+ "modified_by": "Administrator",
+ "module": "Dana",
+ "name": "Slitting",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

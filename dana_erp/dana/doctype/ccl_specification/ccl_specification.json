@@ -1,0 +1,61 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2023-10-21 10:03:25.481856",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "supplier",
+  "paint_name",
+  "coating",
+  "rak_code_colour_code",
+  "batch_no"
+ ],
+ "fields": [
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Supplier",
+   "options": "Supplier"
+  },
+  {
+   "fieldname": "paint_name",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Paint Name",
+   "options": "Item"
+  },
+  {
+   "fieldname": "coating",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Coating"
+  },
+  {
+   "fieldname": "rak_code_colour_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "RAK Code/ Colour Code"
+  },
+  {
+   "fieldname": "batch_no",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Batch No.",
+   "options": "Batch"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2023-10-21 10:03:46.647294",
+ "modified_by": "Administrator",
+ "module": "Dana",
+ "name": "CCL Specification",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

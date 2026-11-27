@@ -1,0 +1,73 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2023-10-18 09:48:08.740864",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "profile",
+  "material",
+  "mark_no",
+  "girth",
+  "length_in_mm",
+  "qty__nos",
+  "total__lm"
+ ],
+ "fields": [
+  {
+   "fieldname": "profile",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Profile",
+   "options": "Profiles"
+  },
+  {
+   "fieldname": "material",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Material"
+  },
+  {
+   "fieldname": "mark_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mark No."
+  },
+  {
+   "fieldname": "girth",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Girth"
+  },
+  {
+   "fieldname": "length_in_mm",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Length in mm"
+  },
+  {
+   "fieldname": "qty__nos",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "QTY / Nos"
+  },
+  {
+   "fieldname": "total__lm",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total / Lm"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2023-10-20 14:13:08.266921",
+ "modified_by": "Administrator",
+ "module": "Dana",
+ "name": "Flashing",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

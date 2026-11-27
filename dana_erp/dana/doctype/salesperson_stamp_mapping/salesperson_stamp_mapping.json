@@ -1,0 +1,51 @@
+{
+ "actions": [],
+ "autoname": "field:sales_person",
+ "creation": "2021-10-13 14:48:57.922970",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "sales_person",
+  "salesperson_company_stamp"
+ ],
+ "fields": [
+  {
+   "fieldname": "sales_person",
+   "fieldtype": "Link",
+   "label": "Sales Person",
+   "options": "Sales Person",
+   "unique": 1
+  },
+  {
+   "fieldname": "salesperson_company_stamp",
+   "fieldtype": "Table",
+   "label": "Salesperson Company Stamp",
+   "options": "Saleperson Company Stamp"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2021-10-13 14:51:21.084599",
+ "modified_by": "Administrator",
+ "module": "Dana",
+ "name": "SalesPerson Stamp Mapping",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

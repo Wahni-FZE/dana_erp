@@ -1,0 +1,276 @@
+# -*- coding: utf-8 -*-
+from __future__ import unicode_literals
+#from . import xyz as _xyz
+import frappe
+import json
+from frappe.utils import getdate
+
+from erpnext.hr.doctype.employee_attendance_tool import employee_attendance_tool
+
+app_name = "dana_erp"
+app_title = "Dana ERP"
+app_publisher = "Fafadia Tech"
+app_description = "Dana ERP Customisations"
+app_icon = "octicon octicon-file-directory"
+app_color = "grey"
+app_email = "manan@fafadiatech.com"
+app_license = "MIT"
+
+# Includes in <head>
+# ------------------
+
+# include js, css files in header of desk.html
+# app_include_css = "/assets/dana_erp/css/dana.css"
+# app_include_js = "/assets/dana_erp/js/dana.js"
+
+# include js, css files in header of web template
+# web_include_css = "/assets/dana_erp/css/dana.css"
+# web_include_js = "/assets/dana_erp/js/dana.js"
+
+# include js in page
+# page_js = {"page" : "public/js/file.js"}
+
+# include js in doctype views
+# doctype_js = {"doctype" : "public/js/doctype.js"}
+# doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
+# doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
+# doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
+
+# Home Pages
+# ----------
+
+# application home page (will override Website Settings)
+# home_page = "login"
+
+# website user home page (by Role)
+# role_home_page = {
+#	"Role": "home_page"
+# }
+
+# Website user home page (by function)
+# get_website_user_home_page = "dana_erp.utils.get_home_page"
+
+# Generators
+# ----------
+
+# automatically create page for each record of this doctype
+# website_generators = ["Web Page"]
+
+# Installation
+# ------------
+
+# before_install = "dana_erp.install.before_install"
+# after_install = "dana_erp.install.after_install"
+
+# Desk Notifications
+# ------------------
+# See frappe.core.notifications.get_notification_config
+
+# notification_config = "dana_erp.notifications.get_notification_config"
+
+# Permissions
+# -----------
+# Permissions evaluated in scripted ways
+
+# permission_query_conditions = {
+# 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
+# }
+#
+# has_permission = {
+# 	"Event": "frappe.desk.doctype.event.event.has_permission",
+# }
+
+# Document Events
+# ---------------
+# Hook on document methods and events
+
+# doc_events = {
+# 	"*": {
+# 		"on_update": "method",
+# 		"on_cancel": "method",
+# 		"on_trash": "method"
+#	}
+# }
+
+doc_events = {
+        "Stock Entry": {
+#                "before_insert": "dana_erp.validations.stock_entry_validation",
+                "on_submit":"dana_erp.validations.stock_entry_submit",
+                "on_submit":"dana_erp.validations.stock_entry_consumption",
+        },
+        "Stock Reconciliation": {
+                "on_submit":"dana_erp.validations.stock_reconciliation_submit"
+        },
+        "Salary Slip":{
+                "validate":"dana_erp.validations.salary_slip_validation"
+        },
+        "Sales Order": {
+                "validate":"dana_erp.validations.sales_order_validation",
+                "validate":"dana_erp.validations.sales_order_stamp_validation",
+        },
+}
+
+doctype_list_js = {"Additional Salary":"public/js/additional_salary_list.js"}
+# Scheduled Tasks
+# ---------------
+
+#scheduler_events = {
+# 	"all": [
+# 		"dana_erp.tasks.all"
+# 	],
+# 	"daily": [
+# 		"dana_erp.tasks.daily"
+# 	],
+# 	"hourly": [
+# 		"dana_erp.tasks.hourly"
+# 	],
+
+#    "*/45 * * * *": [
+#       "dana_erp.tasks.set_overtime",
+#    ],
+
+
+# 	"weekly": [
+# 		"dana_erp.tasks.weekly"
+# 	]
+# 	"monthly": [
+# 		"dana_erp.tasks.monthly"
+# 	]
+#}
+
+# Testing
+# -------
+
+# before_tests = "dana_erp.install.before_tests"
+
+# Overriding Methods
+# ------------------------------
+#
+# override_whitelisted_methods = {
+# 	"frappe.desk.doctype.event.event.get_events": "dana_erp.event.get_events"
+# }
+#
+# each overriding function accepts a `data` argument;
+# generated from the base implementation of the doctype dashboard,
+# along with any modifications made in other Frappe apps
+# override_doctype_dashboards = {
+# 	"Task": "dana_erp.task.get_dashboard_data"
+# }
+
+
+@frappe.whitelist()
+def mark_employee_attendance_custom(employee_list, status, date, leave_type=None, company=None):
+
+        employee_list = json.loads(employee_list)
+        for employee in employee_list:
+                employee_company = company
+                if status == "On Leave" and leave_type:
+                        leave_type = leave_type
+                else:
+                        leave_type = None
+
+                if not company:
+                        #company = frappe.db.get_value("Employee", employee['employee'], "Company")
+                        employee_company = frappe.db.get_value("Employee", employee['employee'], "company")
+
+                attendance=frappe.get_doc(dict(
+                        doctype='Attendance',
+                        employee=employee.get('employee'),
+                        employee_name=employee.get('employee_name'),
+                        attendance_date=getdate(date),
+                        status=status,
+                        leave_type=leave_type,
+                        #company=company
+                        company = employee_company
+                ))
+                attendance.insert()
+                attendance.submit()
+
+employee_attendance_tool.mark_employee_attendance = mark_employee_attendance_custom
+
+fixtures = [
+        "Custom Field",
+        "Client Script",
+        "Print Format",
+        "Workflow",
+        "Tax Rule",
+        {"doctype": "Role", "filters": [["name", "=", "v3"]]},
+        {
+            "doctype": "Custom DocPerm",
+            "filters": [["role", "=", "v3"], ["parent", "=", "Serial and Batch Bundle"]],
+        },
+]
+
+jenv = {
+    "methods": [
+        "in_words_for_cheque:dana.api.in_words_for_cheque",
+        "amount_for_cheque:dana.api.amount_for_cheque"
+    ]
+}
+
+required_apps = ["erpnext"]
+app_include_js = "/assets/dana_erp/js/navbar_link.js"
+on_login = "dana_erp.login_redirect.on_login"
+role_home_page = {"v3": "stock_entry"}
+
+# Keep commands used by existing Client Scripts and external clients valid.
+_legacy_commands = {
+    "dana.api": (
+        "get_quantity_for_material_request",
+        "get_open_count",
+        "get_details_for_stock_entry_item",
+        "save_stock_entry",
+        "get_stock_entry_list",
+        "get_item_details",
+        "get_valid_batches",
+        "get_valid_batches_of_item",
+        "create_stock_entry_finish",
+        "get_batch_details",
+        "get_pick_list",
+        "save_picklist",
+        "get_dn_list",
+        "save_delivery_note",
+        "set_overtime_data",
+        "generate_xl_timesheet",
+        "set_task_link",
+        "get_serial_no",
+        "warehouse_check",
+        "batch",
+        "inter_company_sales_invoice_api",
+        "login",
+        "filter_fields",
+        "link_field_data",
+        "start_button_toggle_check",
+        "finish_button_check",
+        "check_quantity",
+        "create_sales_order",
+        "create_stock_entry",
+        "auto_fetch_from_pi",
+        "in_words_for_cheque",
+        "amount_for_cheque",
+    ),
+    "dana.validations": (
+        "number_in_words",
+        "repack_validation",
+    ),
+    "dana.tasks": (
+        "set_overtime",
+    ),
+    "dana.hooks": (
+        "mark_employee_attendance_custom",
+    ),
+    "dana_group.stock": (
+        "get_sales_person_by_sales_order",
+        "get_batch_details",
+        "update_batch_book_for_salesperson",
+        "create_material_receipt",
+        "get_warehouses",
+        "create_material_issue",
+        "create_material_issue_old",
+    ),
+}
+override_whitelisted_methods = {
+    f"{old_module}.{method}": f"dana_erp.{old_module.split('.')[1]}.{method}"
+    for old_module, methods in _legacy_commands.items()
+    for method in methods
+}

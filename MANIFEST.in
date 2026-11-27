@@ -1,0 +1,3 @@
+include license.txt requirements.txt
+recursive-include dana_erp *.css *.csv *.html *.ico *.js *.json *.md *.png *.py *.svg *.txt *.webp
+recursive-exclude dana_erp *.pyc

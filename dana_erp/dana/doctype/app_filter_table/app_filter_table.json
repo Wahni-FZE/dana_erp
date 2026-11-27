@@ -1,0 +1,61 @@
+{
+ "actions": [],
+ "creation": "2021-11-29 15:12:10.184126",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "document",
+  "filter_fields_label",
+  "field_name",
+  "filter_field_type",
+  "filter_field_doctype"
+ ],
+ "fields": [
+  {
+   "fieldname": "document",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Document",
+   "options": "DocType"
+  },
+  {
+   "fieldname": "filter_fields_label",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Filter Field Label"
+  },
+  {
+   "fieldname": "field_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Filter Field Name"
+  },
+  {
+   "fieldname": "filter_field_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Filter Field Type",
+   "options": "\nAttach\nAttach Image\nBarcode\nButton\nCheck\nCode\nColor\nColumn Break\nCurrency\nData\nDate\nDatetime\nDuration\nDynamic Link\nFloat\nFold\nGeolocation\nHeading\nHTML\nHTML Editor\nImage\nInt\nLink\nLong Text\nMarkdown Editor\nPassword\nPercent\nRead Only\nRating\nSection Break\nSelect\nSmall Text\nTable\nTable MultiSelect\nText\nText Editor\nTime\nSignature"
+  },
+  {
+   "fieldname": "filter_field_doctype",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Filter Field DocType",
+   "options": "DocType"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2021-12-02 14:57:31.179259",
+ "modified_by": "Administrator",
+ "module": "Dana",
+ "name": "App Filter Table",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

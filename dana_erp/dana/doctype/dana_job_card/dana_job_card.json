@@ -1,0 +1,382 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "naming_series:",
+ "creation": "2023-09-21 14:18:47.012622",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "job_card_no",
+  "sales_person",
+  "column_break_1",
+  "date",
+  "job_card_type",
+  "sales_order",
+  "fetch_from_pi",
+  "company",
+  "section_break_1",
+  "profile_sheets",
+  "decking_sheets",
+  "flashing_ridge",
+  "flashing_curve",
+  "flashing",
+  "slitting",
+  "slitting_simple",
+  "purlin",
+  "lubricant",
+  "ctl",
+  "coil_to_coil",
+  "fencing",
+  "water_cooler_and_chiller",
+  "others",
+  "section_break_2",
+  "top",
+  "insulation",
+  "bottom",
+  "sandwich_panels",
+  "section_break_3",
+  "ccl",
+  "ccl_total_weight",
+  "ccl_total_length",
+  "ccl_total_area",
+  "ccl_total_no_of_parts",
+  "ccl_specification",
+  "section_break_4",
+  "total",
+  "total_sqm",
+  "djc_notes",
+  "sign_of_authority_section",
+  "html_1",
+  "amended_from",
+  "data_ifrec"
+ ],
+ "fields": [
+  {
+   "fieldname": "job_card_no",
+   "fieldtype": "Data",
+   "label": "Job Card No"
+  },
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "label": "Date"
+  },
+  {
+   "fieldname": "sign_of_authority_section",
+   "fieldtype": "Section Break",
+   "label": "Sign of Authority"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Dana Job Card",
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "job_card_type",
+   "fieldtype": "Select",
+   "label": "Job Card Type",
+   "options": "Profile Sheets\nDecking Sheets\nPurlin\nSandwich panels - Roof Sandwich Panels\nSandwich panels - Wall Sandwich Panels\nFlashings (GIMF)\nFlashings\nSlitting Detailed\nSlitting Simple\nLubricant\nCCL\nCTL\nCoil to Coil\nFencing\nWater Cooler and Chiller\nOthers",
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Naming Series",
+   "options": "JC-.DD.-.MM.-"
+  },
+  {
+   "fieldname": "sales_order",
+   "fieldtype": "Link",
+   "label": "Sales Order",
+   "options": "Sales Order"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
+   "fieldname": "sales_person",
+   "fieldtype": "Link",
+   "label": "Sales Person",
+   "options": "Sales Person"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Profile Sheets\"",
+   "fieldname": "profile_sheets",
+   "fieldtype": "Table",
+   "label": "Profile Sheets",
+   "options": "Profile Sheets"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Decking Sheets\"",
+   "fieldname": "decking_sheets",
+   "fieldtype": "Table",
+   "label": "Decking Sheets",
+   "options": "Decking Sheets"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Purlin\"",
+   "fieldname": "purlin",
+   "fieldtype": "Table",
+   "label": "Purlin",
+   "options": "Profile Sheets"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_1",
+   "fieldtype": "Section Break"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Sandwich panels - Roof Sandwich Panels\" || doc.job_card_type == \"Sandwich panels - Wall Sandwich Panels\"",
+   "fieldname": "section_break_2",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "html_1",
+   "fieldtype": "HTML",
+   "options": "<h3><small>Salesman :-</small></h3><br><h3><small>Job Card made by :-</small></h3><br><h3><small>Operator :-</small></h3><br>"
+  },
+  {
+   "fieldname": "top",
+   "fieldtype": "Data",
+   "label": "TOP"
+  },
+  {
+   "fieldname": "insulation",
+   "fieldtype": "Data",
+   "label": "INSULATION"
+  },
+  {
+   "fieldname": "bottom",
+   "fieldtype": "Data",
+   "label": "BOTTOM"
+  },
+  {
+   "fieldname": "sandwich_panels",
+   "fieldtype": "Table",
+   "label": "Sandwich panels",
+   "options": "Sandwich panels"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == 'Flashings -  Ridge'",
+   "fieldname": "flashing_ridge",
+   "fieldtype": "Table",
+   "label": "Flashing Ridge",
+   "options": "Profile Sheets"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Flashings - Curve\"",
+   "fieldname": "flashing_curve",
+   "fieldtype": "Table",
+   "label": "Flashing Curve",
+   "options": "Flashing"
+  },
+  {
+   "depends_on": "eval: doc.job_card_type == \"Flashings\" ||  doc.job_card_type == \"Flashings (GIMF)\"",
+   "fieldname": "flashing",
+   "fieldtype": "Table",
+   "label": "Flashing",
+   "options": "Flashing"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Slitting Detailed\"",
+   "fieldname": "slitting",
+   "fieldtype": "Table",
+   "label": "Slitting Detailed",
+   "options": "Slitting"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Lubricant\"",
+   "fieldname": "lubricant",
+   "fieldtype": "Table",
+   "label": "Lubricant",
+   "options": "Lubricant"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"CCL\"",
+   "fieldname": "section_break_3",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "ccl",
+   "fieldtype": "Table",
+   "label": "CCL",
+   "options": "CCL"
+  },
+  {
+   "fieldname": "ccl_specification",
+   "fieldtype": "Table",
+   "label": "CCL Specification",
+   "options": "CCL Specification"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"CTL\"",
+   "fieldname": "ctl",
+   "fieldtype": "Table",
+   "label": "CTL",
+   "options": "CTL"
+  },
+  {
+   "fieldname": "section_break_4",
+   "fieldtype": "Section Break"
+  },
+  {
+   "depends_on": "eval:['Profile Sheets','Decking Sheets','Purlin','Sandwich panels - Roof Sandwich Panels','Sandwich panels - Wall Sandwich Panels','Flashings -  Ridge','Flashings - Curve','Flashings - Gable Flashing','Flashings - Corner Flashing','Flashings - Drip Flashing','Flashings - Gutter','Flashings - L angle','Flashings (GIMF)','Flashings'].includes(doc.job_card_type)",
+   "fieldname": "total",
+   "fieldtype": "Float",
+   "hidden": 1,
+   "label": "Total / Lm",
+   "print_hide_if_no_value": 1
+  },
+  {
+   "fieldname": "ccl_total_weight",
+   "fieldtype": "Float",
+   "label": "Total Weight/Kgs",
+   "print_hide_if_no_value": 1
+  },
+  {
+   "fieldname": "ccl_total_length",
+   "fieldtype": "Float",
+   "label": "Total Length/LM",
+   "print_hide_if_no_value": 1
+  },
+  {
+   "fieldname": "ccl_total_area",
+   "fieldtype": "Float",
+   "label": "Total Area/SqM",
+   "print_hide_if_no_value": 1
+  },
+  {
+   "fieldname": "ccl_total_no_of_parts",
+   "fieldtype": "Float",
+   "label": "Total No. of parts",
+   "print_hide_if_no_value": 1
+  },
+  {
+   "fieldname": "djc_notes",
+   "fieldtype": "Text Editor",
+   "label": "Notes"
+  },
+  {
+   "depends_on": "eval: doc.job_card_type == \"Decking Sheets\"",
+   "fieldname": "total_sqm",
+   "fieldtype": "Float",
+   "label": "Total / Sqm",
+   "print_hide_if_no_value": 1
+  },
+  {
+   "fieldname": "data_ifrec",
+   "fieldtype": "Data"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Slitting Simple\" || doc.job_card_type == \"Purlin\"",
+   "fieldname": "slitting_simple",
+   "fieldtype": "Table",
+   "label": "Slitting Simple",
+   "options": "Slitting Simple"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Coil to Coil\"",
+   "fieldname": "coil_to_coil",
+   "fieldtype": "Table",
+   "label": "Coil to Coil",
+   "options": "Coil to Coil"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval: doc.job_card_type == \"Lubricant\" ||  doc.job_card_type == \"Coil to Coil\" || doc.job_card_type == \"Fencing\" || doc.job_card_type == \"Water Cooler and Chiller\" || doc.job_card_type == \"Others\"",
+   "fieldname": "fetch_from_pi",
+   "fieldtype": "Button",
+   "label": "Fetch from PI"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Fencing\"",
+   "fieldname": "fencing",
+   "fieldtype": "Table",
+   "label": "Fencing",
+   "options": "Fencing"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Water Cooler and Chiller\"",
+   "fieldname": "water_cooler_and_chiller",
+   "fieldtype": "Table",
+   "label": "Water Cooler and Chiller",
+   "options": "Fencing"
+  },
+  {
+   "depends_on": "eval:doc.job_card_type == \"Others\"",
+   "fieldname": "others",
+   "fieldtype": "Table",
+   "label": "Others",
+   "options": "Fencing"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [
+  {
+   "link_doctype": "Stock Entry",
+   "link_fieldname": "dana_job_card"
+  }
+ ],
+ "modified": "2025-08-07 17:50:50.410711",
+ "modified_by": "Administrator",
+ "module": "Dana",
+ "name": "Dana Job Card",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
+   "select": 1,
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Manufacturing User",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

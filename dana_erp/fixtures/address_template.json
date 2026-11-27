@@ -1,0 +1,26 @@
+[
+ {
+  "country": "United Arab Emirates",
+  "docstatus": 0,
+  "doctype": "Address Template",
+  "is_default": 0,
+  "modified": "2023-12-07 09:12:17.975676",
+  "name": "United Arab Emirates",
+  "parent": null,
+  "parentfield": null,
+  "parenttype": null,
+  "template": "{{ address_line1 }}<br>{% if address_line2 %}{{ address_line2 }}<br>{% endif -%}{{ city }}<br>\n{% if state %}{{ state }}<br>{% endif -%}\n{% if pincode %}P.O. BOX {{ pincode }}<br>{% endif -%}\n{%if emirate%}Emirate: {{emirate}}<br>{% endif -%}\nCountry: {{ country }}<br>\n{% if phone %}Phone: {{ phone }}<br>{% endif -%}\n{% if fax %}Fax: {{ fax }}<br>{% endif -%}\n{% if email_id %}Email: {{ email_id }}<br>{% endif -%}"
+ },
+ {
+  "country": "India",
+  "docstatus": 0,
+  "doctype": "Address Template",
+  "is_default": 1,
+  "modified": "2023-12-07 09:12:17.958891",
+  "name": "India",
+  "parent": null,
+  "parentfield": null,
+  "parenttype": null,
+  "template": "{{ address_line1 }}<br>{% if address_line2 %}{{ address_line2 }}<br>{% endif -%}{{ city }}<br>\n{% if state %}{{ state }}<br>{% endif -%}\n{% if pincode %}{{ pincode }}<br>{% endif -%}\n{{ country }}<br>\n{% if phone %}Phone: {{ phone }}<br>{% endif -%}\n{% if fax %}Fax: {{ fax }}<br>{% endif -%}\n{% if email_id %}Email: {{ email_id }}<br>{% endif -%}"
+ }
+]
