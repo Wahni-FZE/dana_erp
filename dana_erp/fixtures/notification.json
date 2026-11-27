@@ -44,7 +44,7 @@
  },
  {
   "attach_print": 0,
-  "channel": null,
+  "channel": "Email",
   "condition": null,
   "date_changed": null,
   "days_in_advance": 0,
@@ -87,7 +87,7 @@
  },
  {
   "attach_print": 0,
-  "channel": null,
+  "channel": "Email",
   "condition": "doc.auto_created",
   "date_changed": null,
   "days_in_advance": 0,
@@ -140,7 +140,7 @@
  },
  {
   "attach_print": 0,
-  "channel": null,
+  "channel": "Email",
   "condition": "doc.docstatus==1",
   "date_changed": "bonus_payment_date",
   "days_in_advance": 14,
