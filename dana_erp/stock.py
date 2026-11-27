@@ -267,7 +267,7 @@ def create_material_receipt(data=None):
         se.insert(ignore_permissions=True)
         se.submit()
     except Exception as exc:
-        frappe.log_error(frappe.get_traceback(), "create_material_receipt_failed")
+        frappe.log_error(message=frappe.get_traceback(), title="create_material_receipt_failed")
         return {"status": "error", "message": str(exc)}
 
     return {"status": "success", "message": {"name": se.name}}
@@ -318,9 +318,9 @@ def create_material_issue(data=None):
         if sales_person:
             se.custom_salesman = sales_person
         else:
-            frappe.log_error(f"Sales Order {sales_order} has no sales_person", "Missing Sales Person")
+            frappe.log_error(message=f"Sales Order {sales_order} has no sales_person", title="Missing Sales Person")
     else:
-        frappe.log_error("No Sales Order provided in data", "Missing Sales Order")
+        frappe.log_error(message="No Sales Order provided in data", title="Missing Sales Order")
     se.custom_machine = data.get("custom_machine") or data.get("machine_name") or ""
     se.custom_operator = data.get("custom_operator") or data.get("operator_name") or ""
     for it in items:
@@ -339,7 +339,7 @@ def create_material_issue(data=None):
         se.insert(ignore_permissions=True)
         se.submit()
     except Exception as exc:
-        frappe.log_error(frappe.get_traceback(), "create_material_issue_failed")
+        frappe.log_error(message=frappe.get_traceback(), title="create_material_issue_failed")
         return {"status": "error", "message": str(exc)}
 
     return {"status": "success", "message": {"name": se.name}}
@@ -393,7 +393,7 @@ def create_material_issue_old(data=None):
         se.insert(ignore_permissions=True)
         se.submit()
     except Exception as exc:
-        frappe.log_error(frappe.get_traceback(), "create_material_issue_failed")
+        frappe.log_error(message=frappe.get_traceback(), title="create_material_issue_failed")
         return {"status": "error", "message": str(exc)}
 
     return {"status": "success", "message": {"name": se.name}}

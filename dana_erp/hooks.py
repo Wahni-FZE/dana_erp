@@ -5,8 +5,6 @@ import frappe
 import json
 from frappe.utils import getdate
 
-from erpnext.hr.doctype.employee_attendance_tool import employee_attendance_tool
-
 app_name = "dana_erp"
 app_title = "Dana ERP"
 app_publisher = "Fafadia Tech"
@@ -159,34 +157,33 @@ doctype_list_js = {"Additional Salary":"public/js/additional_salary_list.js"}
 
 
 @frappe.whitelist()
-def mark_employee_attendance_custom(employee_list, status, date, leave_type=None, company=None):
-
+def mark_employee_attendance_custom(
+    employee_list, status, date, leave_type=None, company=None,
+    late_entry=None, early_exit=None, shift=None,
+):
+    if isinstance(employee_list, str):
         employee_list = json.loads(employee_list)
-        for employee in employee_list:
-                employee_company = company
-                if status == "On Leave" and leave_type:
-                        leave_type = leave_type
-                else:
-                        leave_type = None
 
-                if not company:
-                        #company = frappe.db.get_value("Employee", employee['employee'], "Company")
-                        employee_company = frappe.db.get_value("Employee", employee['employee'], "company")
+    for employee in employee_list:
+        if isinstance(employee, str):
+            employee = {"employee": employee}
 
-                attendance=frappe.get_doc(dict(
-                        doctype='Attendance',
-                        employee=employee.get('employee'),
-                        employee_name=employee.get('employee_name'),
-                        attendance_date=getdate(date),
-                        status=status,
-                        leave_type=leave_type,
-                        #company=company
-                        company = employee_company
-                ))
-                attendance.insert()
-                attendance.submit()
+        employee_id = employee["employee"]
+        attendance = frappe.get_doc(
+            doctype="Attendance",
+            employee=employee_id,
+            employee_name=employee.get("employee_name"),
+            attendance_date=getdate(date),
+            status=status,
+            leave_type=leave_type if status == "On Leave" else None,
+            company=company or frappe.db.get_value("Employee", employee_id, "company"),
+            late_entry=late_entry,
+            early_exit=early_exit,
+            shift=shift,
+        )
+        attendance.insert()
+        attendance.submit()
 
-employee_attendance_tool.mark_employee_attendance = mark_employee_attendance_custom
 
 fixtures = [
         "Custom Field",
@@ -201,14 +198,14 @@ fixtures = [
         },
 ]
 
-jenv = {
+jinja = {
     "methods": [
-        "in_words_for_cheque:dana_erp.api.in_words_for_cheque",
-        "amount_for_cheque:dana_erp.api.amount_for_cheque"
+        "dana_erp.api.in_words_for_cheque",
+        "dana_erp.api.amount_for_cheque",
     ]
 }
 
-required_apps = ["erpnext"]
+required_apps = ["erpnext", "hrms"]
 app_include_js = "/assets/dana_erp/js/navbar_link.js"
 on_login = "dana_erp.login_redirect.on_login"
 role_home_page = {"v3": "stock_entry"}
@@ -274,3 +271,10 @@ override_whitelisted_methods = {
     for old_module, methods in _legacy_commands.items()
     for method in methods
 }
+
+override_whitelisted_methods.update({
+    "erpnext.hr.doctype.employee_attendance_tool.employee_attendance_tool.mark_employee_attendance":
+        "dana_erp.hooks.mark_employee_attendance_custom",
+    "hrms.hr.doctype.employee_attendance_tool.employee_attendance_tool.mark_employee_attendance":
+        "dana_erp.hooks.mark_employee_attendance_custom",
+})

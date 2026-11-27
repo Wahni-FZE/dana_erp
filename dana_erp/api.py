@@ -618,7 +618,7 @@ def repack(kwargs):
     }
     se_doc.append("items",s_item)
     se_doc.append("items",t_item)
-    frappe.log_error([kwargs,se_doc.items],"Repack Error List")
+    frappe.log_error(message=[kwargs, se_doc.items], title="Repack Error List")
     se_doc.save()
     se_doc.submit()
     frappe.db.commit()
