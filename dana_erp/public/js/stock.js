@@ -3,7 +3,7 @@ async function fetchBatchData(element) {
   const batchNo = element.value.trim();
   const row = element.closest('tr');
   
-  let modalError = document.getElementById('receiptModalError') || document.getElementById('issue-message');
+  const modalError = row.closest('form').querySelector('#receiptModalError, #issue-message');
   if (modalError) {
     modalError.textContent = '';
     modalError.classList.add('hidden');
@@ -179,12 +179,6 @@ document.addEventListener('DOMContentLoaded', function () {
   const messageEl = document.getElementById('edit-batch-message');
   
 
-  function openModal() {
-    modal.classList.remove('opacity-0', 'pointer-events-none');
-  }
-  function closeModal() {
-    modal.classList.add('opacity-0', 'pointer-events-none');
-  }
   function clearForm() {
     batchNoInput.value = '';
     itemCodeInput.value = '';
@@ -299,6 +293,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const res = await fetch('/api/method/dana_erp.stock.update_batch_book_for_salesperson', {
         method: 'POST',
         credentials: 'include',
+        headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token },
         body: formData
       });
       const data = await res.json();
@@ -316,10 +311,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   });
 
-  cancelBtn.addEventListener('click', function () {
-    clearForm();
-    closeModal();
-  });
+  cancelBtn.addEventListener('click', clearForm);
 
   (function init() {
     clearForm();
@@ -329,7 +321,7 @@ document.addEventListener('DOMContentLoaded', function () {
   window.openEditBatchModal = function (batchNo) {
     clearForm();
     if (batchNo) batchNoInput.value = batchNo;
-    openModal();
+    showModal(modal);
     if (batchNo) batchNoInput.dispatchEvent(new Event('blur'));
   };
 });

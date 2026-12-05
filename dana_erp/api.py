@@ -15,7 +15,6 @@ from dana_erp.batch_utils import get_batch_balances
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_inter_company_purchase_invoice
 from erpnext.manufacturing.doctype.work_order.work_order import make_stock_entry
 from frappe.model.mapper import get_mapped_doc
-from erpnext.stock.doctype.batch.batch import *
 from num2words import num2words
 
 @frappe.whitelist()
@@ -96,7 +95,10 @@ def get_stock_entry_list(work_order=None, stock_entry=None):
         frappe.response["data"] = frappe.get_all("Stock Entry", fields=["name", "docstatus", "modified", "stock_entry_type"], order_by="modified desc")
 
     if work_order and not stock_entry:
-        frappe.response["data"] = frappe.get_list("Stock Entry", filters = {'work_order': work_order},fields=["name", "docstatus", "modified", "stock_entry_type"])
+        frappe.response["data"] = frappe.get_list(
+            "Stock Entry", filters={"work_order": work_order},
+            fields=["name", "docstatus", "modified", "stock_entry_type"], order_by="modified desc",
+        )
 
     if stock_entry and not work_order:
         frappe.response["data"] = frappe.get_list("Stock Entry", filters={"name" :  ["in", stock_entry]}, fields=["name", "docstatus", "modified","stock_entry_type"], order_by="modified desc")
@@ -105,8 +107,12 @@ def get_stock_entry_list(work_order=None, stock_entry=None):
 
 @frappe.whitelist()
 def get_item_details(item_code):
-    rate = frappe.get_value("Item Price", {"item_code":item_code},"price_list_rate") or 0
-    return frappe.get_value("Item",item_code,["item_name", "item_group", "description"], as_dict=1).update({"rate":rate})
+    item = frappe.get_value("Item", item_code, ["item_name", "item_group", "description"], as_dict=True)
+    if item is not None:
+        item.rate = frappe.get_value(
+            "Item Price", {"item_code": item_code}, "price_list_rate", order_by="modified desc"
+        ) or 0
+    return item
 
 @frappe.whitelist()
 def get_valid_batches():
@@ -316,43 +322,52 @@ def batch(batch_no,stock_entry,warehouse):
     item = frappe.get_doc("Item",batch_details.item)
     stock_doc = frappe.get_doc("Stock Entry",stock_entry)
     work_order = frappe.get_doc("Work Order",stock_doc.work_order)
-    batch_qty = get_batch_balances(batch_no=batch_no)
-    selling = frappe.get_doc("Selling Settings")
-    for i in batch_qty:
-        if (i["qty"]>0):
-            bq = i["qty"]
-            batch_warehouse = i["warehouse"]
-    for i in work_order.required_items:
-        rq = i.required_qty
-        tq = i.transferred_qty
-        pq= rq-tq
-    row={}
-    row["item_code"] = batch_details.item
-    if (bq < pq):
-        row["qty"] = bq
-    else: 
-        row["qty"] = pq
-    row["uom"] = item.stock_uom
-    if warehouse:
-        row["warehouse"] = warehouse
-    else:
-        row["warehouse"] = ""
-    row["conversion_factor"] = 1
-    return {"batch_details":row}
+    warehouse = warehouse or stock_doc.from_warehouse
+    balances = get_batch_balances(batch_no=batch_no)
+    balance = next(
+        (
+            row for row in reversed(balances)
+            if row["qty"] > 0 and (not warehouse or row["warehouse"] == warehouse)
+        ),
+        None,
+    )
+    if not balance:
+        frappe.throw(_("Batch {0} has no available stock in the requested warehouse").format(batch_no))
 
-@frappe.whitelist()
+    required = [row for row in work_order.required_items if row.item_code == item.name]
+    if not required:
+        frappe.throw(_("Item {0} is not required by this Work Order").format(item.name))
+    pending = sum(max(row.required_qty - row.transferred_qty, 0) for row in required)
+
+    return {"batch_details": {
+        "item_code": item.name,
+        "qty": min(balance["qty"], pending),
+        "uom": item.stock_uom,
+        "warehouse": balance["warehouse"],
+        "conversion_factor": 1,
+    }}
+
+@frappe.whitelist(methods=["POST"])
 def inter_company_sales_invoice_api(batch_no,ic_target_warehouse):
     date_time = parser.parse(now())
     batch_qty = get_batch_balances(batch_no=batch_no)
-    for i in batch_qty:
-        if (i["qty"]>0):
-            bq = i["qty"]
-            batch_warehouse = i["warehouse"]
+    balance = next((row for row in reversed(batch_qty) if row["qty"] > 0), None)
+    if not balance:
+        frappe.throw(_("Batch {0} has no available stock").format(batch_no))
+    batch_warehouse = balance["warehouse"]
     source_warehouse = frappe.get_doc('Warehouse',batch_warehouse)
     warehouse = frappe.get_doc('Warehouse',ic_target_warehouse)
     target_company = frappe.get_doc('Company',warehouse.company)
     company = frappe.get_doc('Company',source_warehouse.company)
-    customer = frappe.get_doc('Customer',{"represents_company":target_company.name})
+    if company.name == target_company.name:
+        frappe.throw(_("Inter Company Transfer not allowed within same company, use Move Button"))
+
+    customer_name = frappe.db.get_value(
+        "Customer", {"represents_company": target_company.name}, "name", order_by="modified desc"
+    )
+    if not customer_name:
+        frappe.throw(_("No internal customer represents {0}").format(target_company.name))
+    customer = frappe.get_doc("Customer", customer_name)
     selling = frappe.get_doc("Selling Settings")
     cost_center = company.cost_center
     batch_doc = frappe.get_doc('Batch',batch_no)
@@ -360,13 +375,12 @@ def inter_company_sales_invoice_api(batch_no,ic_target_warehouse):
     row={}
     row["item_code"] = batch_doc.item
     item = frappe.get_doc('Item',batch_doc.item)
-    if (batch_warehouse == ic_target_warehouse):
-        frappe.throw("Inter Company Transfer not allowed within same company, use Move Button")
-    row["qty"] = bq
+    row["qty"] = balance["qty"]
     row["uom"] = item.stock_uom
     row["rate"] = item.valuation_rate 
     row["warehouse"] = batch_warehouse
     row["batch_no"] = batch_no
+    row["use_serial_batch_fields"] = 1
     row["cost_center"] = cost_center
     items.append(row)
     invoice_doc = frappe.get_doc({"doctype":"Sales Invoice",
@@ -388,8 +402,8 @@ def inter_company_sales_invoice_api(batch_no,ic_target_warehouse):
     invoice_doc.insert()
     invoice_doc.save()
     invoice_doc.submit()
-    frappe.db.commit()
     create_purchase_invoice(invoice_doc.name)
+    return {"name": invoice_doc.name}
 
 def create_purchase_invoice(si_name):
     pi_doc = make_inter_company_purchase_invoice(si_name, target_doc=None)
@@ -397,9 +411,10 @@ def create_purchase_invoice(si_name):
     pi_doc.set_warehouse = si_doc.ic_target_warehouse
     for row in pi_doc.items:
         row.warehouse = si_doc.ic_target_warehouse
+        if row.batch_no and not row.serial_and_batch_bundle:
+            row.use_serial_batch_fields = 1
     pi_doc.insert()
     pi_doc.submit()
-    frappe.db.commit()
 
        
 @frappe.whitelist( allow_guest=True )
@@ -476,10 +491,9 @@ def filter_fields(doctype):
                 fields.append(row)
     return fields
 
-@frappe.whitelist( allow_guest=True )
+@frappe.whitelist()
 def link_field_data(doctype):
-    doc = frappe.db.get_all(doctype,"name")
-    return doc
+    return frappe.get_list(doctype, fields=["name"], limit_page_length=0, order_by="modified desc")
 #code for start button and finish button
 
 @frappe.whitelist( allow_guest=True )
@@ -518,7 +532,7 @@ def finish_button_check(doc_name):
             return {"flag":"true","max":str(max)}
         else:
             return {"flag":"false"}
-    elif ((float(doc.produced_qty) < float(doc.qty)) and frm.doc.status != 'Stopped'):
+    elif float(doc.produced_qty) < float(doc.qty) and doc.status != "Stopped":
         return {"flag":"true","max":str(max)}
     else:
         return {"flag":"false"}
@@ -559,7 +573,7 @@ def create_sales_order(source_name):
 			"Sales Order": {
 				"doctype": "Dana Job Card",
 				"field_map": {
-					"sales_order": "source_name",
+					"name": "sales_order",
 				},
 				"field_no_map": ["disabled"],
 			}
@@ -580,7 +594,7 @@ def create_stock_entry(source_name):
 			"Dana Job Card": {
 				"doctype": "Stock Entry",
 				"field_map": {
-					"job_card": "source_name",
+					"name": "dana_job_card",
 				},
 				"field_no_map": ["disabled"],
 			}
@@ -597,20 +611,21 @@ def repack(kwargs):
     batch_doc.item = kwargs['to_item']
     batch_doc.batch_desc = frappe.get_value("Batch",kwargs['doc_name'],"batch_desc")
     batch_doc.save()
-    frappe.db.commit()
     se_doc = frappe.new_doc("Stock Entry")
     se_doc.company = frappe.get_value("Warehouse",kwargs['warehouse'],"company")
     se_doc.stock_entry_type = "Repack"
     se_doc.sales_order_number = kwargs['description']
     s_item = {
         "batch_no":kwargs['doc_name'],
+        "use_serial_batch_fields": 1,
         "s_warehouse": kwargs['warehouse'],
         "item_code":kwargs['from_item'],
         "qty":kwargs['old_qty'],
         "uom":kwargs['uom']
     }
     t_item = {
-        "batch_no":batch_doc.batch_id,
+        "batch_no":batch_doc.name,
+        "use_serial_batch_fields": 1,
         "t_warehouse": kwargs['warehouse'],
         "item_code":kwargs['to_item'],
         "qty":kwargs['new_qty'],
@@ -618,10 +633,8 @@ def repack(kwargs):
     }
     se_doc.append("items",s_item)
     se_doc.append("items",t_item)
-    frappe.log_error(message=[kwargs, se_doc.items], title="Repack Error List")
     se_doc.save()
     se_doc.submit()
-    frappe.db.commit()
 
 @frappe.whitelist()
 def auto_fetch_from_pi(**kwargs):

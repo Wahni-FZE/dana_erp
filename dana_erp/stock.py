@@ -14,7 +14,9 @@ def get_sales_person_by_sales_order(sales_order):
         frappe.throw(_("Missing Sales Order"))
     sales_person = frappe.db.get_value("Sales Order", sales_order, "sales_person")
     if not sales_person:
-        sales_person = frappe.db.get_value("Sales Team", {"parent": sales_order}, "sales_person")
+        sales_person = frappe.db.get_value(
+            "Sales Team", {"parent": sales_order}, "sales_person", order_by="modified desc"
+        )
 
     return sales_person or ""
 
@@ -129,7 +131,7 @@ def get_batch_details(batch_no):
     }
 
 
-@frappe.whitelist(allow_guest=False)
+@frappe.whitelist(methods=["POST"])
 def update_batch_book_for_salesperson():
     try:
         raw = frappe.local.form_dict.get("data")
@@ -163,8 +165,13 @@ def update_batch_book_for_salesperson():
         # ✅ this is the important part
         batch_doc.batch_desc = custom_comments
 
-        batch_doc.save(ignore_permissions=True)
-        frappe.db.commit()
+        frappe.db.savepoint("dana_batch_edit")
+        try:
+            batch_doc.save(ignore_permissions="v3" in frappe.get_roles())
+        except Exception:
+            frappe.db.rollback(save_point="dana_batch_edit")
+            raise
+        frappe.db.release_savepoint("dana_batch_edit")
 
         return {
             "status": "success",
@@ -196,7 +203,23 @@ def _get_projected_qty(item_code, warehouse):
     val = frappe.db.get_value("Bin", {"item_code": item_code, "warehouse": warehouse}, "projected_qty")
     return flt(val or 0.0)
 
-@frappe.whitelist(allow_guest=False)
+
+def _submit_material_entry(entry, error_title):
+    savepoint = "dana_material_entry"
+    frappe.db.savepoint(savepoint)
+    try:
+        entry.insert(ignore_permissions="v3" in frappe.get_roles())
+        entry.submit()
+    except Exception as exc:
+        frappe.db.rollback(save_point=savepoint)
+        frappe.log_error(message=frappe.get_traceback(), title=error_title)
+        return {"status": "error", "message": str(exc)}
+
+    frappe.db.release_savepoint(savepoint)
+    return {"status": "success", "message": {"name": entry.name}}
+
+
+@frappe.whitelist(methods=["POST"])
 def create_material_receipt(data=None):
     """
     Create a Stock Entry of type Material Receipt (Stock Entry Type = Material Receipt or purpose 'Material Receipt')
@@ -256,14 +279,7 @@ def create_material_receipt(data=None):
             "batch_no": it.get("batch_no")
         })
 
-    try:
-        se.insert(ignore_permissions=True)
-        se.submit()
-    except Exception as exc:
-        frappe.log_error(message=frappe.get_traceback(), title="create_material_receipt_failed")
-        return {"status": "error", "message": str(exc)}
-
-    return {"status": "success", "message": {"name": se.name}}
+    return _submit_material_entry(se, "create_material_receipt_failed")
 
 @frappe.whitelist(allow_guest=False)
 def get_warehouses():
@@ -277,7 +293,7 @@ def get_warehouses():
         label = r.get('warehouse_name') or r.get('name')
         out.append({'name': r.get('name'), 'full_name': label})
     return out
-@frappe.whitelist(allow_guest=False)
+@frappe.whitelist(methods=["POST"])
 def create_material_issue(data=None):
     if not data:
         data = frappe.local.form_dict.get('data') or frappe.local.request.get_data(as_text=True) or None
@@ -328,15 +344,8 @@ def create_material_issue(data=None):
             "batch_no": it.get("batch_no")
         })
 
-    try:
-        se.insert(ignore_permissions=True)
-        se.submit()
-    except Exception as exc:
-        frappe.log_error(message=frappe.get_traceback(), title="create_material_issue_failed")
-        return {"status": "error", "message": str(exc)}
-
-    return {"status": "success", "message": {"name": se.name}}
-@frappe.whitelist(allow_guest=False)
+    return _submit_material_entry(se, "create_material_issue_failed")
+@frappe.whitelist(methods=["POST"])
 def create_material_issue_old(data=None):
     if not data:
         data = frappe.local.form_dict.get('data') or frappe.local.request.get_data(as_text=True) or None
@@ -382,11 +391,4 @@ def create_material_issue_old(data=None):
             "batch_no": it.get("batch_no")
         })
 
-    try:
-        se.insert(ignore_permissions=True)
-        se.submit()
-    except Exception as exc:
-        frappe.log_error(message=frappe.get_traceback(), title="create_material_issue_failed")
-        return {"status": "error", "message": str(exc)}
-
-    return {"status": "success", "message": {"name": se.name}}
+    return _submit_material_entry(se, "create_material_issue_failed")

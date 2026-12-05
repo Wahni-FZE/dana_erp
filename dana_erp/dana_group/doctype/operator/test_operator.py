@@ -1,9 +1,8 @@
 # Copyright (c) 2025, Muhammad Zubair and Contributors
 # See license.txt
 
-# import frappe
-from frappe.tests.utils import FrappeTestCase
+from unittest import TestCase
 
 
-class TestOperator(FrappeTestCase):
+class TestOperator(TestCase):
 	pass

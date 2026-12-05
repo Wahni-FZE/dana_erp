@@ -70,17 +70,18 @@ frappe.query_reports["Batch-Wise Balance History New"] = {
 		},
 	],
 	"formatter": function (value, row, column, data, default_formatter) {
-		if (column.fieldname == "Batch" && data && !!data["Batch"]) {
-			value = data["Batch"];
-			column.link_onclick = "frappe.query_reports['Batch-Wise Balance History'].set_batch_route_to_stock_ledger(" + JSON.stringify(data) + ")";
+		if (column.fieldname === "batch" && data?.batch) {
+			value = frappe.utils.escape_html(data.batch);
+			const batch = JSON.stringify(encodeURIComponent(data.batch));
+			column.link_onclick = "frappe.query_reports['Batch-Wise Balance History New'].set_batch_route_to_stock_ledger(" + batch + ")";
 		}
 
 		value = default_formatter(value, row, column, data);
 		return value;
 	},
-	"set_batch_route_to_stock_ledger": function (data) {
+	"set_batch_route_to_stock_ledger": function (batch) {
 		frappe.route_options = {
-			"batch_no": data["Batch"]
+			"batch_no": decodeURIComponent(batch)
 		};
 
 		frappe.set_route("query-report", "Stock Ledger");

@@ -1,6 +1,7 @@
 import frappe
-from frappe.utils import *
-from .api import *
+from frappe.utils import money_in_words
+
+from dana_erp.api import repack
 
 def stock_entry_validation(doc, method):
     if doc.stock_entry_type == "Manufacture":
@@ -44,7 +45,7 @@ def stock_reconciliation_submit(doc, method):
                 return False
 
 def stock_entry_consumption(doc,method):
-    if doc.stock_entry_type == "Manufacture":
+    if doc.stock_entry_type == "Manufacture" and doc.work_order:
         work_order=doc.work_order
         work_order_doc = frappe.get_doc('Work Order',work_order)
         required_items=[]
@@ -88,31 +89,43 @@ def sales_order_validation(doc, method):
         doc.balance_in_words = frappe.utils.money_in_words(float(doc.d_balance_to_be_paid))
 
 def salary_slip_validation(doc, method):
-    try:
-        emp_id = doc.employee
-        if frappe.get_value("Additional Salary",{"employee":emp_id}):
-            add_sal_doc = frappe.get_doc("Additional Salary",{"employee":emp_id})
-            for row in doc.get("earnings"):
-                if row.salary_component == "Overtime Salary":
-                    row.description = "Overtime Hours = "+str(add_sal_doc.overtime_hours)+" Overtime Charges = "+str(add_sal_doc.overtime_charges)
-        salary_stucture_assignment = frappe.get_doc("Salary Structure Assignment",{"employee":emp_id})
-        doc.monthly_base_pay = (salary_stucture_assignment.base)/12 
-    except:
-        return
+    employee_filter = {"employee": doc.employee}
+    additional_salary = frappe.db.get_value(
+        "Additional Salary",
+        employee_filter,
+        ["overtime_hours", "overtime_charges"],
+        as_dict=True,
+        order_by="modified desc",
+    )
+    if additional_salary:
+        for row in doc.get("earnings"):
+            if row.salary_component == "Overtime Salary":
+                row.description = (
+                    f"Overtime Hours = {additional_salary.overtime_hours}"
+                    f" Overtime Charges = {additional_salary.overtime_charges}"
+                )
+
+    base = frappe.db.get_value(
+        "Salary Structure Assignment", employee_filter, "base", order_by="modified desc"
+    )
+    if base is not None:
+        doc.monthly_base_pay = base / 12
 
 def sales_order_stamp_validation(doc, method):
-    stamp_doc = frappe.get_doc("SalesPerson Stamp Mapping",doc.sales_person)
-    for i in stamp_doc.salesperson_company_stamp:
-        if i.company == doc.company:
-            doc.stamp_path = i.stamp_path
-            frappe.db.commit()
+    if not doc.sales_person or not frappe.db.exists("SalesPerson Stamp Mapping", doc.sales_person):
+        return
+
+    stamp_doc = frappe.get_doc("SalesPerson Stamp Mapping", doc.sales_person)
+    for row in stamp_doc.salesperson_company_stamp:
+        if row.company == doc.company:
+            doc.stamp_path = row.stamp_path
 
 @frappe.whitelist()            
 def number_in_words(**kwargs):
     string = money_in_words(kwargs['num'])
     return string
 
-@frappe.whitelist()  
+@frappe.whitelist(methods=["POST"])
 def repack_validation(**kwargs):
     if frappe.db.exists("Batch",kwargs['batch_id']):
         if_exist = 1

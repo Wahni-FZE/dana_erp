@@ -7,7 +7,7 @@
   <title>Stock Entry</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/assets/dana_erp/css/stock.css">
-  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="/assets/frappe/node_modules/jquery/dist/jquery.min.js"></script>
 
   <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
@@ -21,16 +21,11 @@
 {% else %}
 
 <body class="bg-gray-100 font-sans">
-  {% set user = frappe.db.sql(
-  """SELECT name, user_image FROM `tabUser` WHERE email=%s""",
-  frappe.session.user,
-  as_dict=True
-  ) %}
-  {% if user and user[0] %}
-  {% set u = user[0] %}
-
-
-
+  <script>
+    window.frappe = window.frappe || {};
+    frappe.csrf_token = {{ csrf_token | tojson }};
+  </script>
+  {% set user_image = frappe.db.get_value("User", frappe.session.user, "user_image") %}
 
   <header class="w-full bg-white shadow-sm">
     <div class="container mx-auto p-3 flex items-center justify-between">
@@ -42,7 +37,7 @@
         <button id="userAvatarBtn"
           class="flex items-center space-x-2 rounded-full hover:bg-gray-100 p-1 focus:outline-none" type="button"
           aria-expanded="false" aria-controls="userDropdown">
-          <img src="{{ u.user_image or '/assets/frappe/images/default-avatar.png' }}" alt="avatar"
+          <img src="{{ user_image or '/assets/frappe/images/default-avatar.png' }}" alt="avatar"
             class="w-9 h-9 rounded-full object-cover">
           <span class="hidden sm:inline-block text-sm text-gray-700">
             {{ frappe.session.user }}
@@ -54,14 +49,13 @@
         </button>
 
         <div id="userDropdown" class="hidden absolute right-0 mt-2 w-40 bg-white border rounded-md shadow-lg z-50">
-          <a href="/app" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Desk</a>
+          <a href="/desk" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Desk</a>
           <button id="logoutBtn"
             class="w-full text-left block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Logout</button>
         </div>
       </div>
     </div>
   </header>
-  {% endif %}
   {% set machines = frappe.get_all("Machine", fields=["name1"]) %}
   {% set operators = frappe.get_all("Operator", fields=["name1"]) %}
   {% set sales_orders = frappe.get_all("Sales Order", fields=["name"]) %}
@@ -337,11 +331,13 @@
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       const salesOrderSelect = document.getElementById('issue-sales-order');
-      $(salesOrderSelect).select2({
-        placeholder: "Select Sales Order",
-        allowClear: true,
-        width: "100%"
-      });
+      if (window.jQuery?.fn.select2) {
+        window.jQuery(salesOrderSelect).select2({
+          placeholder: "Select Sales Order",
+          allowClear: true,
+          width: "100%"
+        });
+      }
    
       const machineSelect = document.getElementById("machine_name");
       const operatorSelect = document.getElementById("operator_name");
@@ -412,23 +408,12 @@
       errorDiv.className = "hidden bg-red-50 border border-red-200 text-red-700 p-2 mt-2 rounded mb-4";
       issueForm.insertBefore(errorDiv, issueForm.querySelector(".flex.justify-end"));
 
-      const requiredFields_old = {
-        "issue-sales-order": "Sales Order",
-        "issue-salesman": "Salesman",
-        "issue-machine": "Machine",
-        "issue-operator": "Operator"
-      };
-      const requiredFields = {
-        "issue-sales-order": "Sales Order",
-        "issue-salesman": "Salesman",
-        "issue_machine_name": "Machine",
-        "issue_operator_name": "Operator"
-      };
+      const requiredFields = ["issue-sales-order", "issue_machine_name", "issue_operator_name"];
 
       function validateIssueForm() {
         let valid = true;
 
-        for (const [id, label] of Object.entries(requiredFields)) {
+        for (const id of requiredFields) {
           const field = document.getElementById(id);
           if (!field.value.trim()) {
             field.classList.add("border-red-500");
@@ -464,6 +449,9 @@
       issueForm.addEventListener("input", validateIssueForm);
       issueForm.addEventListener("change", validateIssueForm);
       issueForm.addEventListener("blur", validateIssueForm, true);
+      if (window.jQuery?.fn.select2) {
+        window.jQuery("#issue-sales-order").on("change", validateIssueForm);
+      }
       saveIssueBtn.addEventListener("click", function (e) {
         if (!validateIssueForm()) {
           e.preventDefault();
@@ -509,8 +497,18 @@
         if (e.key === 'Escape') closeDropdown();
       });
 
-      logoutBtn.addEventListener('click', function () {
-        window.location.href = '/?cmd=web_logout';
+      logoutBtn.addEventListener('click', async function () {
+        try {
+          const response = await fetch('/api/method/logout', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token }
+          });
+          if (!response.ok) throw new Error('Logout failed');
+          window.location.assign('/login');
+        } catch (error) {
+          alert('Logout failed. Please try again.');
+        }
       });
     })();
   </script>
@@ -694,6 +692,7 @@
         const res = await fetch('/api/method/dana_erp.stock.create_material_receipt', {
           method: 'POST',
           credentials: 'include',
+          headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token },
           body: formData
         });
 
@@ -793,6 +792,7 @@
         const res = await fetch('/api/method/dana_erp.stock.create_material_issue', {
           method: 'POST',
           credentials: 'include',
+          headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token },
           body: form
         });
         const data = await res.json();
@@ -829,12 +829,16 @@
     document.addEventListener('DOMContentLoaded', function () {
       const saveReceiptBtn = document.getElementById('save-receipt-btn');
       if (saveReceiptBtn) {
-        saveReceiptBtn.addEventListener('click', saveReceipt);
+        saveReceiptBtn.addEventListener('click', event => {
+          if (!event.defaultPrevented) saveReceipt();
+        });
       }
 
       const saveIssueBtn = document.getElementById('save-issue-btn');
       if (saveIssueBtn) {
-        saveIssueBtn.addEventListener('click', saveIssue);
+        saveIssueBtn.addEventListener('click', event => {
+          if (!event.defaultPrevented) saveIssue();
+        });
       }
 
       document.querySelectorAll('.modal-open-btn').forEach(btn => {

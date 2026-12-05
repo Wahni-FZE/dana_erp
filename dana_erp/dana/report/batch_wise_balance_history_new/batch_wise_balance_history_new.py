@@ -14,6 +14,7 @@ from erpnext.stock.report.batch_wise_balance_history.batch_wise_balance_history 
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
+	filters.item_code = filters.item_code or filters.item
 	if not filters.from_date or not filters.to_date:
 		frappe.throw(_("From Date and To Date are required"))
 
@@ -30,7 +31,7 @@ def execute(filters=None):
 
 	data = []
 	for item in sorted(iwb_map):
-		if not filters.get("item") or filters.get("item") == item:
+		if not filters.item_code or filters.item_code == item:
 			for wh in sorted(iwb_map[item]):
 				for batch in sorted(iwb_map[item][wh]):
 					qty_dict = iwb_map[item][wh][batch]
