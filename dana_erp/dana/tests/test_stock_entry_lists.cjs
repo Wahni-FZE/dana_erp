@@ -5,6 +5,7 @@ const test = require('node:test');
 const { runInNewContext } = require('node:vm');
 
 const page = readFileSync(path.resolve(__dirname, '../../www/stock_entry.html'), 'utf8');
+const loadError = page.match(/data-error="{{ _\('([^']+)'\) \| e }}"/)?.[1];
 
 class Element extends EventTarget {
   children = [];
@@ -37,7 +38,7 @@ function openPortal() {
     panel.dataset.stockEntryType = type;
     const search = new Element();
     const notice = new Element();
-    notice.dataset = { loading: 'Loading records…', empty: 'No matching records.', error: 'Could not load records.' };
+    notice.dataset = { loading: 'Loading records…', empty: 'No matching records.', error: loadError };
     const table = new Element();
     table.querySelector = () => body;
     table.dataset = { draft: 'Draft', submitted: 'Submitted', cancelled: 'Cancelled' };
@@ -187,8 +188,17 @@ test('a new search hides stale rows and ignores slow responses, including during
   portal.finishTyping();
   portal.requests.at(-1).respond(null, false);
   await tick();
-  assert.equal(receipt.notice.textContent, 'Could not load records.');
+  assert.equal(receipt.notice.textContent, 'Could not load records. Select this tab again to retry.');
   assert.equal(receipt.paging.hidden, true);
+
+  const failedRequest = portal.requests.at(-1);
+  click(receipt.button);
+  const retry = portal.requests.at(-1);
+  assert.notEqual(retry, failedRequest);
+  expectQuery(retry, 'Stock Entry', { stock_entry_type: 'Material Receipt', name: ['like', '%denied%'] });
+  retry.respond([{ name: 'REC-denied', posting_date: '2026-12-02', docstatus: 0 }]);
+  await tick();
+  assert.deepEqual(cells(receipt), [['REC-denied', '2026-12-02', 'Draft']]);
 });
 
 test('paging keeps the search filters and renders only the requested page', async () => {

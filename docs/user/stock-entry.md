@@ -7,4 +7,4 @@
 
 The **Material Receipt** and **Material Issue** lists show the **Stock Entry** number, **Posting Date**, and **Status**. Entries can be **Draft**, **Submitted**, or **Cancelled**. The **Batch Edit** list shows **Batch No.** and **Item**. Each list shows the records you can read.
 
-After saving a record, reopen its tab or reload **Stock Management** and search for its number. **No matching records.** means the list has no results for that search. If you see **Could not load records.**, reopen the tab to try again.
+After saving a record, reopen its tab or reload **Stock Management** and search for its number. **No matching records.** means the list has no results for that search. If you see **Could not load records. Select this tab again to retry.**, click the same tab to reload its list.
