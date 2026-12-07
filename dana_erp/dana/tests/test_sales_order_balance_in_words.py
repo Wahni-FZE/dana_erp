@@ -1,6 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import money_in_words
+from frappe.utils.nestedset import get_root_of
 
 
 class TestSalesOrderBalanceInWords(IntegrationTestCase):
@@ -28,12 +29,22 @@ class TestSalesOrderBalanceInWords(IntegrationTestCase):
             doctype="Sales Person",
             sales_person_name=f"Sales Order Balance {suffix}",
         ).insert()
+        customer_group = frappe.get_doc(
+            doctype="Customer Group",
+            customer_group_name=f"Sales Order Balance Group {suffix}",
+            parent_customer_group=get_root_of("Customer Group"),
+        ).insert()
+        territory = frappe.get_doc(
+            doctype="Territory",
+            territory_name=f"Sales Order Balance {suffix}",
+            parent_territory=get_root_of("Territory"),
+        ).insert()
         customer = frappe.get_doc(
             doctype="Customer",
             customer_name=f"Sales Order Balance {suffix}",
             customer_type="Company",
-            customer_group="Commercial",
-            territory="All Territories",
+            customer_group=customer_group.name,
+            territory=territory.name,
             salesperson=sales_person.name,
             registration_type="Regular",
         ).insert()
@@ -43,10 +54,15 @@ class TestSalesOrderBalanceInWords(IntegrationTestCase):
             currency="USD",
             selling=1,
         ).insert()
+        item_group = frappe.get_doc(
+            doctype="Item Group",
+            item_group_name=f"Sales Order Balance {suffix}",
+            parent_item_group=get_root_of("Item Group"),
+        ).insert()
         item = frappe.get_doc(
             doctype="Item",
             item_code=f"Sales Order Balance {suffix}",
-            item_group="Products",
+            item_group=item_group.name,
             stock_uom="Nos",
             is_stock_item=0,
         ).insert()
