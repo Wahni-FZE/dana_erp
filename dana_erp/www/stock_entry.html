@@ -118,7 +118,8 @@
     class="modal fixed inset-0 bg-gray-900 bg-opacity-50 flex justify-center items-start p-4 opacity-0">
     <div class="modal-content bg-white my-8 p-6 rounded-lg shadow-xl w-full max-w-4xl transform -translate-y-10">
       <h2 class="text-xl font-semibold mb-4 text-gray-700">New Material Receipt</h2>
-      <form id="receiptForm" onsubmit="event.preventDefault();">
+      <form id="receiptForm" onsubmit="event.preventDefault();"
+        data-warehouse-placeholder="{{ _('Select Warehouse') | e }}">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <select id="machine_name" class="border p-2 rounded w-full">
             <option value="">Select Machine</option>
@@ -621,11 +622,11 @@
     });
 
     async function fetchReceiptBatchData(element) {
-      await fetchBatchData(element, false);
+      await fetchBatchData(element, true);
     }
 
     async function fetchIssueBatchData(element) {
-      await fetchBatchData(element, true);
+      await fetchBatchData(element);
     }
     async function saveReceipt() {
       const receiptForm = document.getElementById('receiptForm');
