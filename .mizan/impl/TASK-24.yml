@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-24
+title: ST-10 | Query eligible batches by row item and search text
+requirements:
+  - REQ-3@1

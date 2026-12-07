@@ -2,3 +2,5 @@
 
 [post_model_sync]
 dana_erp.patches.v16_0.use_standard_vehicle_company_field
+dana_erp.patches.update_batch_client_scripts
+dana_erp.patches.update_production_plan_client_script
