@@ -318,8 +318,17 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <input id="eb-batch-no" type="text" placeholder="Batch No." class="border p-2 rounded w-full" />
           <input id="eb-item-code" type="text" placeholder="Item Code" class="border p-2 rounded w-full" readonly />
-          <input id="eb-qty" type="number" placeholder="Quantity" class="border p-2 rounded w-full" readonly />
-          <input id="eb-warehouse" type="text" placeholder="Warehouse" class="border p-2 rounded w-full" readonly />
+          <div class="grid gap-4 md:col-span-2 md:grid-cols-[minmax(0,1fr)_8rem]">
+            <div>
+              <label for="eb-warehouse">{{ _('Warehouse Balances') }}</label>
+              <output id="eb-warehouse"
+                class="block border p-2 rounded w-full min-h-10 max-h-40 overflow-y-auto whitespace-pre-wrap"></output>
+            </div>
+            <div>
+              <label for="eb-qty">{{ _('Total Quantity') }}</label>
+              <input id="eb-qty" type="number" class="border p-2 rounded w-full" readonly />
+            </div>
+          </div>
           <select id="eb-machine" class="border p-2 rounded w-full">
             <option value="">Select Machine</option>
             {% for m in machines %}

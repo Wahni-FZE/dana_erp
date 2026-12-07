@@ -202,8 +202,8 @@ document.addEventListener('DOMContentLoaded', function () {
   const form = document.getElementById('edit-batch-form');
   const batchNoInput = document.getElementById('eb-batch-no');
   const itemCodeInput = document.getElementById('eb-item-code');
-  const qtyInput = document.getElementById('eb-qty');
-  const warehouseInput = document.getElementById('eb-warehouse');
+  const totalQtyInput = document.getElementById('eb-qty');
+  const warehouseBalances = document.getElementById('eb-warehouse');
   const machineInput = document.getElementById('eb-machine');
   const operatorInput = document.getElementById('eb-operator');
   const bookInput = document.getElementById('eb-book-salesperson');
@@ -227,8 +227,8 @@ document.addEventListener('DOMContentLoaded', function () {
     loadedBatch = '';
     updateSaveButton();
     itemCodeInput.value = '';
-    qtyInput.value = '';
-    warehouseInput.value = '';
+    totalQtyInput.value = '';
+    warehouseBalances.value = '';
     machineInput.value = '';
     operatorInput.value = '';
     bookInput.value = '';
@@ -323,13 +323,10 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
       itemCodeInput.value = msg.item_code;
-      if (warehousesFromBatch.length > 0) {
-        warehouseInput.value = warehousesFromBatch[0].warehouse || warehousesFromBatch[0].name || '';
-        qtyInput.value = warehousesFromBatch[0].available_qty != null ? warehousesFromBatch[0].available_qty : (msg.batch_qty != null ? msg.batch_qty : '');
-      } else {
-        warehouseInput.value = msg.batch_warehouse || '';
-        qtyInput.value = msg.batch_qty != null ? msg.batch_qty : '';
-      }
+      warehouseBalances.value = warehousesFromBatch.map(row =>
+        `${row.warehouse || row.name} — ${row.available_qty ?? ''}`
+      ).join('\n');
+      totalQtyInput.value = msg.batch_qty ?? 0;
       machineInput.value = msg.machine_name || '';
       operatorInput.value = msg.operator_name || '';
       bookInput.value = msg.book_for_salesperson || '';
