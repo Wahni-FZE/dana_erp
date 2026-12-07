@@ -58,7 +58,7 @@ app_license = "MIT"
 # ------------
 
 # before_install = "dana_erp.install.before_install"
-# after_install = "dana_erp.install.after_install"
+after_sync = "dana_erp.install.install_client_scripts"
 
 # Desk Notifications
 # ------------------
@@ -187,7 +187,12 @@ def mark_employee_attendance_custom(
 
 fixtures = [
         "Custom Field",
-        "Client Script",
+        {
+            "doctype": "Client Script",
+            "filters": [
+                ["name", "not in", ["Stock Entry-Client", "Sales Order-Client", "Pick List-Client"]],
+            ],
+        },
         "Print Format",
         "Workflow",
         "Tax Rule",
