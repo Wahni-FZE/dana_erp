@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-33
+title: "Integrate RUN-3: Fix DOC-1 findings: batch lookup load and Book RM"
+requirements:
+  - REQ-3@1
