@@ -268,7 +268,7 @@ def create_material_receipt(data=None):
     se.stock_entry_type = "Material Receipt" if frappe.db.exists("Stock Entry Type", "Material Receipt") else "Material Receipt"
     se.purpose = "Material Receipt"
     se.custom_created_by = frappe.session.user
-    se.sales_order_number = data.get("receipt_comments")
+    se.custom_comments = data.get("receipt_comments")
     if data.get("machine_name") is not None:
         se.custom_machine = data.get("machine_name")
     if data.get("operator_name") is not None:
@@ -327,7 +327,7 @@ def create_material_issue(data=None):
     se = frappe.new_doc("Stock Entry")
     se.stock_entry_type = "Material Issue"
     se.purpose = "Material Issue"
-    se.sales_order_number = data.get("issue_comments")
+    se.custom_comments = data.get("issue_comments")
     se.company = data.get("company") or frappe.defaults.get_global_default("company")
     se.posting_date = data.get("posting_date") or frappe.utils.nowdate()
     se.posting_time = data.get("posting_time") or frappe.utils.nowtime()

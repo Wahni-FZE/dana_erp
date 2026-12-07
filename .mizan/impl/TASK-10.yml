@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-10
+title: Persist stock form comments in Stock Entry Comments
+requirements:
+  - REQ-1@1
