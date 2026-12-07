@@ -57,6 +57,7 @@ function setup() {
     async failLookup() {
       reply = Response.json({}, { status: 503 });
       await batchNumber.blur({});
+      return element('edit-batch-message').textContent;
     },
     async updateComment(comment) {
       element('eb-comments').value = comment;
@@ -114,11 +115,12 @@ test('Batch Edit replaces warehouse rows for one warehouse and shows zero for no
   assert.deepEqual(form.balances(), { rows: [], total: '0' });
 });
 
-test('a failed lookup clears the rows and total from the previously loaded batch', async () => {
+test('a failed lookup for a different batch leaves no warehouse rows or total', async () => {
   const form = setup();
   form.enter('A');
   await form.lookup(warehouses, 5);
   assert.equal(form.balances().rows.length, 2);
-  await form.failLookup();
+  form.enter('B');
+  assert.equal(await form.failLookup(), 'Error fetching batch details');
   assert.deepEqual(form.balances(), { rows: [], total: '' });
 });
