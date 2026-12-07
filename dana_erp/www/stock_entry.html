@@ -679,9 +679,12 @@
         }
       }
 
+      const now = new Date();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
       const payload = {
-        posting_date: new Date().toISOString().split('T')[0],
-        posting_time: new Date().toTimeString().split(' ')[0],
+        posting_date: `${now.getFullYear()}-${month}-${day}`,
+        posting_time: now.toTimeString().split(' ')[0],
         machine_name: (machineInput.value || '').trim(),
         operator_name: (operatorInput.value || '').trim(),
         receipt_comments: (receipt_comments.value || '').trim(),
@@ -771,9 +774,12 @@
         }
       }
 
+      const now = new Date();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
       const payload = {
-        posting_date: (new Date()).toISOString().slice(0, 10),
-        posting_time: (new Date()).toTimeString().split(' ')[0],
+        posting_date: `${now.getFullYear()}-${month}-${day}`,
+        posting_time: now.toTimeString().split(' ')[0],
         from_warehouse: items[0].s_warehouse || '',
         items: items,
         sales_order_no: salesOrderInput ? salesOrderInput.value.trim() : '',
