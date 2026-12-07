@@ -4,3 +4,5 @@
 dana_erp.patches.v16_0.use_standard_vehicle_company_field
 dana_erp.patches.update_batch_client_scripts
 dana_erp.patches.update_production_plan_client_script
+dana_erp.patches.move_issue_form_to_doctype_js
+dana_erp.patches.move_sales_invoice_form_to_doctype_js

@@ -1,0 +1,7 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-35
+title: "Integrate RUN-4: Fix DOC-1 findings: finance, attendance, issues, report
+  and hooks"
+requirements:
+  - REQ-4@1
