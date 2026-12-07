@@ -86,7 +86,7 @@ class TestBatchWiseBalanceHistoryNew(IntegrationTestCase):
             "to_date": "2026-12-02",
         }
         with patch.object(frappe, "get_list", wraps=frappe.get_list) as get_list:
-            report = run(REPORT, filters=filters)
+            report = run(REPORT, filters=filters, ignore_prepared_report=True)
 
         columns = report["columns"]
         batch_index = next(
@@ -128,12 +128,17 @@ class TestBatchWiseBalanceHistoryNew(IntegrationTestCase):
             [blank_batch.name, booked_batch.name],
         )
 
-        filtered = run(REPORT, filters={**filters, "batch_no": booked_batch.name})
+        filtered = run(
+            REPORT,
+            filters={**filters, "batch_no": booked_batch.name},
+            ignore_prepared_report=True,
+        )
         self.assertEqual(filtered["result"], [rows[booked_batch.name]])
         with patch.object(frappe, "get_list", wraps=frappe.get_list) as get_list:
             empty = run(
                 REPORT,
                 filters={**filters, "to_date": "2026-11-30", "from_date": "2026-11-30"},
+                ignore_prepared_report=True,
             )
         self.assertEqual(empty["result"], [])
         self.assertFalse(
