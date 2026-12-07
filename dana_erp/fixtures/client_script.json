@@ -93,19 +93,6 @@
  {
   "docstatus": 0,
   "doctype": "Client Script",
-  "dt": "Issue",
-  "enabled": 1,
-  "modified": "2021-10-04 11:44:14.856197",
-  "name": "Issue-Form",
-  "parent": null,
-  "parentfield": null,
-  "parenttype": null,
-  "script": "frappe.ui.form.on('Issue',{\n    refresh: function(frm) {\n    let issue=frm.doc.name;\n    console.log(issue);\n    frm.add_custom_button(__('Create Tasks from Template'), function() {\n        let d = new frappe.ui.Dialog({\n    title: 'Enter details',\n    fields: [\n        {\n            label: 'Project Template',\n            fieldname: 'project_template',\n            fieldtype: 'Link',\n            options: 'Project Template'\n        }\n    ],\n    primary_action_label: 'Submit',\n    primary_action(values) {\n            frappe.db.insert({\n        \"doctype\": \"Project\",\n        \"project_name\": frm.doc.name,\n        \"project_template\": values[\"project_template\"],\n        \"issue\":issue,\n    }).then(function(doc) {\n        console.log(doc);\n        frappe.call({\n                    type: \"GET\",\n                    method: \"dana.api.set_task_link\",\n                    args: {\n                        name: frm.doc.name // list of items for material request\n                    }});\n    });\n        console.log(values[\"project_template\"]);\n        d.hide();\n    }\n});\n\t    d.show();\n\t    \n\t   \n\t})\n    }\n});",
-  "view": "Form"
- },
- {
-  "docstatus": 0,
-  "doctype": "Client Script",
   "dt": "Additional Salary",
   "enabled": 0,
   "modified": "2021-09-21 16:39:24.045155",
