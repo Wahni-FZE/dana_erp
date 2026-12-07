@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-42
+title: Load Material Receipt and Material Issue lists for v3 portal users
+requirements:
+  - REQ-5@1
