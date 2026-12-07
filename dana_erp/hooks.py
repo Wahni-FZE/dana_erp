@@ -190,7 +190,11 @@ fixtures = [
         {
             "doctype": "Client Script",
             "filters": [
-                ["name", "not in", ["Stock Entry-Client", "Sales Order-Client", "Pick List-Client"]],
+                [
+                    "name",
+                    "not in",
+                    ["Stock Entry-Client", "Sales Order-Client", "Pick List-Client", "Production Plan-Client"],
+                ],
             ],
         },
         "Print Format",
