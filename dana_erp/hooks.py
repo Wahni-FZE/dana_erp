@@ -29,7 +29,10 @@ app_license = "MIT"
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-doctype_js = {"Issue": "public/js/issue.js"}
+doctype_js = {
+    "Issue": "public/js/issue.js",
+    "Sales Invoice": "public/js/sales_invoice.js",
+}
 extend_bootinfo = "dana_erp.dana.client_script.extend_bootinfo"
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
@@ -190,7 +193,10 @@ def mark_employee_attendance_custom(
 
 fixtures = [
         "Custom Field",
-        {"doctype": "Client Script", "filters": [["name", "!=", "Issue-Form"]]},
+        {
+            "doctype": "Client Script",
+            "filters": [["name", "not in", ["Issue-Form", "Sales Invoice-Form"]]],
+        },
         "Print Format",
         "Workflow",
         "Tax Rule",

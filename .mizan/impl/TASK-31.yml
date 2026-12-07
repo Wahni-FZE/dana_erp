@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-31
+title: FIN-02 | Hide Sales Invoice Tally controls when the app is absent
+requirements:
+  - REQ-4@1

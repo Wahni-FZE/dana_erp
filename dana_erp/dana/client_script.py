@@ -1,6 +1,6 @@
 import frappe
 
-MIGRATED_CLIENT_SCRIPTS = ("Issue-Form",)
+MIGRATED_CLIENT_SCRIPTS = ("Issue-Form", "Sales Invoice-Form")
 
 
 def extend_bootinfo(bootinfo):
