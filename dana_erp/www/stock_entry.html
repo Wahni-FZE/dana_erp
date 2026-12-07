@@ -61,6 +61,41 @@
   {% set sales_orders = frappe.get_all("Sales Order", fields=["name"]) %}
   {% set employees = frappe.get_all("Employee", fields=["employee_name", "name"]) %}
 
+  {% macro stock_list(batch=false) %}
+    <div class="overflow-x-auto">
+      <p class="stock-list-notice text-gray-600" role="status"
+        data-loading="{{ _('Loading records…') | e }}"
+        data-empty="{{ _('No matching records.') | e }}"
+        data-error="{{ _('Could not load records. Select this tab again to retry.') | e }}"></p>
+      <table class="min-w-full text-sm" hidden
+        data-draft="{{ _('Draft') | e }}" data-submitted="{{ _('Submitted') | e }}"
+        data-cancelled="{{ _('Cancelled') | e }}">
+        <thead class="bg-gray-100">
+          <tr>
+            {% if batch %}
+            <th scope="col" class="px-3 py-2 text-left">{{ _('Batch No.') | e }}</th>
+            <th scope="col" class="px-3 py-2 text-left">{{ _('Item') | e }}</th>
+            {% else %}
+            <th scope="col" class="px-3 py-2 text-left">{{ _('Stock Entry') | e }}</th>
+            <th scope="col" class="px-3 py-2 text-left">{{ _('Posting Date') | e }}</th>
+            <th scope="col" class="px-3 py-2 text-left">{{ _('Status') | e }}</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="stock-list-paging mt-3 text-right" hidden>
+      <button type="button" class="stock-list-previous rounded border px-3 py-1 disabled:opacity-50">
+        {{ _('Previous') | e }}
+      </button>
+      <button type="button" class="stock-list-next rounded border px-3 py-1 disabled:opacity-50">
+        {{ _('Next') | e }}
+      </button>
+    </div>
+  {% endmacro %}
+
+
 
 
 
@@ -78,38 +113,35 @@
       </ul>
     </div>
     <div>
-      <div class="p-4 rounded-lg bg-white shadow" id="receipt">
+      <div class="p-4 rounded-lg bg-white shadow" id="receipt" data-stock-entry-type="Material Receipt">
         <div class="flex flex-col md:flex-row justify-between items-center mb-4 gap-4">
-          <input type="text" placeholder="Search Receipts..." class="border p-2 rounded w-full md:w-1/2">
+          <input type="search" placeholder="{{ _('Search Receipts...') | e }}"
+            aria-label="{{ _('Search Receipts') | e }}" class="stock-list-search border p-2 rounded w-full md:w-1/2">
           <button
             class="modal-open-btn w-full md:w-auto bg-blue-500 text-white font-bold py-2 px-4 rounded-lg shadow-md hover:bg-blue-600"
             data-modal-target="#receiptModal">+ New Receipt</button>
         </div>
-        <div class="overflow-x-auto">
-          <p class="text-gray-600">Material Receipt list view will be populated here.</p>
-        </div>
+        {{ stock_list() }}
       </div>
-      <div class="hidden p-4 rounded-lg bg-white shadow" id="issue">
+      <div class="hidden p-4 rounded-lg bg-white shadow" id="issue" data-stock-entry-type="Material Issue">
         <div class="flex flex-col md:flex-row justify-between items-center mb-4 gap-4">
-          <input type="text" placeholder="Search Issues..." class="border p-2 rounded w-full md:w-1/2">
+          <input type="search" placeholder="{{ _('Search Issues...') | e }}"
+            aria-label="{{ _('Search Issues') | e }}" class="stock-list-search border p-2 rounded w-full md:w-1/2">
           <button
             class="modal-open-btn w-full md:w-auto bg-blue-500 text-white font-bold py-2 px-4 rounded-lg shadow-md hover:bg-blue-600"
             data-modal-target="#issueModal">+ New Issue</button>
         </div>
-        <div class="overflow-x-auto">
-          <p class="text-gray-600">Material Issue list view will be populated here.</p>
-        </div>
+        {{ stock_list() }}
       </div>
-      <div class="hidden p-4 rounded-lg bg-white shadow" id="edit-batch-view">
+      <div class="hidden p-4 rounded-lg bg-white shadow" id="edit-batch-view" data-stock-entry-type="">
         <div class="flex flex-col md:flex-row justify-between items-center mb-4 gap-4">
-          <input type="text" placeholder="Search Batches..." class="border p-2 rounded w-full md:w-1/2">
+          <input type="search" placeholder="{{ _('Search Batches...') | e }}"
+            aria-label="{{ _('Search Batches') | e }}" class="stock-list-search border p-2 rounded w-full md:w-1/2">
           <button
             class="modal-open-btn w-full md:w-auto bg-blue-500 text-white font-bold py-2 px-4 rounded-lg shadow-md hover:bg-blue-600"
             data-modal-target="#editBatchModal">+ Edit Batch</button>
         </div>
-        <div class="overflow-x-auto">
-          <p class="text-gray-600">Batch Edit list view will be populated here.</p>
-        </div>
+        {{ stock_list(batch=true) }}
       </div>
     </div>
   </div>
@@ -886,6 +918,7 @@
 
 
   <script src="/assets/dana_erp/js/stock.js"></script>
+  <script src="/assets/dana_erp/js/stock_lists.js"></script>
 
 </body>
 {% endif %}
