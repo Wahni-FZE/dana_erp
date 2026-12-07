@@ -257,7 +257,8 @@
         <button type="button"
           class="add-issue-row-btn mt-4 text-sm bg-gray-200 text-gray-700 py-1 px-3 rounded hover:bg-gray-300">+ Add
           Row</button>
-        <div id="issue-message" class="mt-3 text-sm hidden"></div>
+        <div id="issue-message" class="mt-3 text-sm hidden"
+          data-missing-source="{{ _('No source warehouse is available for batch {0}. Choose a batch with available stock.') | e }}"></div>
 
         <div class="flex justify-end gap-4 mt-6">
           <button type="button"
@@ -763,8 +764,11 @@
       });
 
       for (const it of items) {
-        if (!it.item_code || !it.qty || it.qty <= 0) {
-          messageEl.textContent = 'Each row requires valid Item and positive Qty';
+        const invalidItem = !it.item_code || !it.qty || it.qty <= 0;
+        if (invalidItem || !it.s_warehouse) {
+          messageEl.textContent = invalidItem
+            ? 'Each row requires valid Item and positive Qty'
+            : messageEl.dataset.missingSource.replace('{0}', () => it.batch_no);
           messageEl.classList.remove('hidden');
           messageEl.classList.add('text-red-600');
           saveSpinner.classList.add('hidden');
