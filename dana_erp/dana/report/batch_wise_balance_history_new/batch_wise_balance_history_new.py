@@ -1,15 +1,12 @@
 # Copyright (c) 2013, Fafadia Tech and contributors
 # For license information, please see license.txt
 
-# import frappe
-
 import frappe
+from erpnext.stock.report.batch_wise_balance_history.batch_wise_balance_history import (
+	get_stock_ledger_entries,
+)
 from frappe import _
 from frappe.utils import cint, flt, getdate
-
-from erpnext.stock.report.batch_wise_balance_history.batch_wise_balance_history import (
-    get_stock_ledger_entries,
-)
 
 
 def execute(filters=None):
@@ -36,24 +33,64 @@ def execute(filters=None):
 				for batch in sorted(iwb_map[item][wh]):
 					qty_dict = iwb_map[item][wh][batch]
 					if qty_dict.opening_qty or qty_dict.in_qty or qty_dict.out_qty or qty_dict.bal_qty:
-						data.append([item, item_map[item]["item_name"], item_map[item]["description"], wh, batch,
-							flt(qty_dict.opening_qty, float_precision), flt(qty_dict.in_qty, float_precision),
-							flt(qty_dict.out_qty, float_precision), flt(qty_dict.bal_qty, float_precision),
-							item_map[item]["stock_uom"]
-						])
+						data.append(
+							[
+								item,
+								item_map[item]["item_name"],
+								item_map[item]["description"],
+								wh,
+								batch,
+								flt(qty_dict.opening_qty, float_precision),
+								flt(qty_dict.in_qty, float_precision),
+								flt(qty_dict.out_qty, float_precision),
+								flt(qty_dict.bal_qty, float_precision),
+								item_map[item]["stock_uom"],
+							]
+						)
+
+	batch_column = 4
+	batch_names = sorted({row[batch_column] for row in data if row[batch_column]})
+	batch_details = {}
+	if batch_names:
+		batch_details = {
+			batch.name: batch
+			for batch in frappe.get_list(
+				"Batch",
+				filters={"name": ["in", batch_names]},
+				fields=["name", "booked_for_salesperson", "batch_desc"],
+				limit=len(batch_names),
+			)
+		}
+	for row in data:
+		batch = batch_details.get(row[batch_column], {})
+		row[batch_column + 1 : batch_column + 1] = [
+			batch.get("booked_for_salesperson"),
+			batch.get("batch_desc"),
+		]
 
 	return columns, data
 
 
 def get_columns(filters):
-	"""return columns based on filters"""
-
-	columns = [_("Item") + ":Link/Item:100"] + [_("Item Name") + "::150"] + [_("Description") + "::150"] + \
-		[_("Warehouse") + ":Link/Warehouse:100"] + [_("Batch") + ":Link/Batch:100"] + [_("Opening Qty") + ":Float:90"] + \
-		[_("In Qty") + ":Float:80"] + [_("Out Qty") + ":Float:80"] + [_("Balance Qty") + ":Float:90"] + \
-		[_("UOM") + "::90"]
-
-	return columns
+	return [
+		_("Item") + ":Link/Item:100",
+		_("Item Name") + "::150",
+		_("Description") + "::150",
+		_("Warehouse") + ":Link/Warehouse:100",
+		_("Batch") + ":Link/Batch:100",
+		{
+			"fieldname": "booked_for_salesperson",
+			"label": _("Booked For Salesperson"),
+			"fieldtype": "Data",
+			"width": 210,
+		},
+		{"fieldname": "batch_desc", "label": _("Batch Desc"), "fieldtype": "Data", "width": 150},
+		_("Opening Qty") + ":Float:90",
+		_("In Qty") + ":Float:80",
+		_("Out Qty") + ":Float:80",
+		_("Balance Qty") + ":Float:90",
+		_("UOM") + "::90",
+	]
 
 
 def get_item_warehouse_batch_map(filters, float_precision):

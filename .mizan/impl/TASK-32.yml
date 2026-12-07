@@ -1,0 +1,7 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-32
+title: RPT-01 | Show booking salesperson and description in Batch-Wise Balance
+  History New
+requirements:
+  - REQ-4@1

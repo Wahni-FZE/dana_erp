@@ -29,7 +29,11 @@ app_license = "MIT"
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
+doctype_js = {
+    "Issue": "public/js/issue.js",
+    "Sales Invoice": "public/js/sales_invoice.js",
+}
+extend_bootinfo = "dana_erp.dana.client_script.extend_bootinfo"
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -93,7 +97,7 @@ after_sync = "dana_erp.install.install_client_scripts"
 doc_events = {
         "Stock Entry": {
 #                "before_insert": "dana_erp.validations.stock_entry_validation",
-                "on_submit":"dana_erp.validations.stock_entry_submit",
+                "before_submit": "dana_erp.validations.stock_entry_submit",
                 "on_submit":"dana_erp.validations.stock_entry_consumption",
         },
         "Stock Reconciliation": {
@@ -103,8 +107,10 @@ doc_events = {
                 "validate":"dana_erp.validations.salary_slip_validation"
         },
         "Sales Order": {
-                "validate":"dana_erp.validations.sales_order_validation",
-                "validate":"dana_erp.validations.sales_order_stamp_validation",
+                "validate": [
+                        "dana_erp.validations.sales_order_validation",
+                        "dana_erp.validations.sales_order_stamp_validation",
+                ],
         },
 }
 
@@ -193,7 +199,14 @@ fixtures = [
                 [
                     "name",
                     "not in",
-                    ["Stock Entry-Client", "Sales Order-Client", "Pick List-Client", "Production Plan-Client"],
+                    [
+                        "Stock Entry-Client",
+                        "Sales Order-Client",
+                        "Pick List-Client",
+                        "Production Plan-Client",
+                        "Issue-Form",
+                        "Sales Invoice-Form",
+                    ],
                 ],
             ],
         },
@@ -286,7 +299,5 @@ override_whitelisted_methods = {
 
 override_whitelisted_methods.update({
     "erpnext.hr.doctype.employee_attendance_tool.employee_attendance_tool.mark_employee_attendance":
-        "dana_erp.hooks.mark_employee_attendance_custom",
-    "hrms.hr.doctype.employee_attendance_tool.employee_attendance_tool.mark_employee_attendance":
         "dana_erp.hooks.mark_employee_attendance_custom",
 })
