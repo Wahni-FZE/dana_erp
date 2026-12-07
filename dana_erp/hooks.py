@@ -93,7 +93,7 @@ app_license = "MIT"
 doc_events = {
         "Stock Entry": {
 #                "before_insert": "dana_erp.validations.stock_entry_validation",
-                "on_submit":"dana_erp.validations.stock_entry_submit",
+                "before_submit": "dana_erp.validations.stock_entry_submit",
                 "on_submit":"dana_erp.validations.stock_entry_consumption",
         },
         "Stock Reconciliation": {

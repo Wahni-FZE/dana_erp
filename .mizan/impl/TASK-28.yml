@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-28
+title: Stock Entry | Save Batch booking details when submitting RM Booking
+requirements:
+  - REQ-4@1
