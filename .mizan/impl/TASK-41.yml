@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-41
+title: Save Sales Order balance in the order currency and clear zero words
+requirements:
+  - REQ-5@1

@@ -1,6 +1,7 @@
 import frappe
+from frappe.cache_manager import clear_defaults_cache
 from frappe.tests import IntegrationTestCase
-from frappe.utils import money_in_words
+from frappe.utils import get_defaults, money_in_words
 from frappe.utils.nestedset import get_root_of
 
 
@@ -8,11 +9,13 @@ class TestSalesOrderBalanceInWords(IntegrationTestCase):
     def setUp(self):
         super().setUp()
         frappe.db.savepoint("sales_order_balance")
+        self.addCleanup(clear_defaults_cache)
         self.addCleanup(frappe.db.rollback, save_point="sales_order_balance")
         self.addCleanup(frappe.set_user, frappe.session.user)
         self.addCleanup(frappe.cache.delete_value, "fiscal_years")
 
     def test_save_balance_in_words_and_company_stamp(self):
+        frappe.defaults.set_global_default("currency", "EUR")
         suffix = frappe.generate_hash(length=4).upper()
         company = self.make_company(f"Sales Order Balance {suffix}", suffix)
         other_company = self.make_company(
@@ -120,14 +123,28 @@ class TestSalesOrderBalanceInWords(IntegrationTestCase):
         order.save().reload()
 
         self.assertEqual(order.d_balance_to_be_paid, 125.50)
-        self.assertEqual(order.balance_in_words, money_in_words(125.50))
+        self.assertEqual(get_defaults("currency"), "EUR")
+        self.assertEqual(order.currency, "USD")
+        expected_words = money_in_words(125.50, "USD")
+        with self.subTest(balance=125.50):
+            self.assertEqual(order.balance_in_words, expected_words)
         self.assertEqual(order.stamp_path, stamp_path)
+
+        for balance in (0, None):
+            with self.subTest(balance=balance):
+                order.d_balance_to_be_paid = balance
+                order.save().reload()
+                self.assertEqual(order.d_balance_to_be_paid, 0)
+                self.assertFalse(order.balance_in_words)
+
+            order.d_balance_to_be_paid = 125.50
+            order.save().reload()
 
         order.submit().reload()
 
         self.assertEqual(order.docstatus, 1)
-        self.assertEqual(order.balance_in_words, money_in_words(125.50))
         self.assertEqual(order.stamp_path, stamp_path)
+        self.assertEqual(order.balance_in_words, expected_words)
 
     def make_company(self, company_name, abbr):
         return (

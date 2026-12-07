@@ -1,5 +1,5 @@
 import frappe
-from frappe.utils import money_in_words
+from frappe.utils import flt, money_in_words
 
 from dana_erp.api import repack
 
@@ -85,8 +85,8 @@ def stock_entry_consumption(doc,method):
         )
     
 def sales_order_validation(doc, method):
-    if doc.d_balance_to_be_paid:
-        doc.balance_in_words = frappe.utils.money_in_words(float(doc.d_balance_to_be_paid))
+    balance = flt(doc.d_balance_to_be_paid)
+    doc.balance_in_words = money_in_words(balance, doc.currency) if balance else ""
 
 def salary_slip_validation(doc, method):
     employee_filter = {"employee": doc.employee}
