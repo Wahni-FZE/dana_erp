@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-27
+title: ISSUE-01 | Require Project Template before creating a Project
+requirements:
+  - REQ-4@1
