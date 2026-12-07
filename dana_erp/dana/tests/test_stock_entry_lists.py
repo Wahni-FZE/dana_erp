@@ -2,6 +2,8 @@ from datetime import date
 
 import frappe
 from frappe.client import get_list
+from frappe.model.meta import clear_meta_cache
+from frappe.permissions import setup_custom_perms
 from frappe.tests import IntegrationTestCase
 
 
@@ -9,6 +11,7 @@ class TestStockEntryLists(IntegrationTestCase):
     def setUp(self):
         super().setUp()
         frappe.db.savepoint("stock_entry_lists")
+        self.addCleanup(clear_meta_cache, "Stock Entry")
         self.addCleanup(frappe.db.rollback, save_point="stock_entry_lists")
         self.addCleanup(frappe.set_user, frappe.session.user)
 
@@ -28,6 +31,19 @@ class TestStockEntryLists(IntegrationTestCase):
             .name
         )
 
+        setup_custom_perms("Stock Entry")
+        frappe.db.set_value(
+            "Custom DocPerm",
+            {
+                "parent": "Stock Entry",
+                "permlevel": 0,
+                "role": ["in", frappe.get_roles(self.user)],
+            },
+            {"read": 0, "select": 0},
+            update_modified=False,
+        )
+        clear_meta_cache("Stock Entry")
+
     def insert_entry(self, entry_type, suffix, posting_date):
         # Only the parent fields participate in the list query.
         entry = frappe.new_doc("Stock Entry")
@@ -44,8 +60,17 @@ class TestStockEntryLists(IntegrationTestCase):
         issue = self.insert_entry("Material Issue", "ISS", posting_date)
         frappe.set_user(self.user)
 
-        with self.assertRaises(frappe.PermissionError):
-            get_list("Stock Entry", fields=["name"])
+        # Sharing an unrelated entry can let the native list open.
+        try:
+            native_rows = get_list(
+                "Stock Entry",
+                fields=["name"],
+                filters={"name": ["in", [receipt, issue]]},
+            )
+        except frappe.PermissionError:
+            pass
+        else:
+            self.assertEqual(native_rows, [])
 
         method = "dana_erp.stock.get_stock_entry_list"
         self.assertTrue(
