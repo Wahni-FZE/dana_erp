@@ -803,12 +803,18 @@
         if (data && ((data.message && data.message.status === 'success') || (data.message && data.message.name) || data.status === 'success')) {
           tbody.innerHTML = '';
           document.querySelectorAll('.add-issue-row-btn')[0].click();
-          if (salesOrderInput) salesOrderInput.value = '';
+          if (salesOrderInput) {
+            salesOrderInput.value = '';
+            if (window.jQuery?.fn.select2) {
+              window.jQuery(salesOrderInput).trigger('change.select2');
+            }
+          }
           if (salesmanInput) salesmanInput.value = '';
           if (machineInput) machineInput.value = '';
           if (operatorInput) operatorInput.value = '';
           if (issueComments) issueComments.value = '';
-          messageEl.textContent = 'Material Issued Successfully: ' + ((data.message && data.message.name) || '');
+          const entryName = data.message?.message?.name || data.message?.name || '';
+          messageEl.textContent = 'Material Issued Successfully: ' + entryName;
           messageEl.classList.remove('hidden');
           messageEl.classList.add('text-green-600');
         } else {
