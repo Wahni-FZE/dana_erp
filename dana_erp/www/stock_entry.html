@@ -118,7 +118,8 @@
     class="modal fixed inset-0 bg-gray-900 bg-opacity-50 flex justify-center items-start p-4 opacity-0">
     <div class="modal-content bg-white my-8 p-6 rounded-lg shadow-xl w-full max-w-4xl transform -translate-y-10">
       <h2 class="text-xl font-semibold mb-4 text-gray-700">New Material Receipt</h2>
-      <form id="receiptForm" onsubmit="event.preventDefault();">
+      <form id="receiptForm" onsubmit="event.preventDefault();"
+        data-warehouse-placeholder="{{ _('Select Warehouse') | e }}">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <select id="machine_name" class="border p-2 rounded w-full">
             <option value="">Select Machine</option>
@@ -256,7 +257,8 @@
         <button type="button"
           class="add-issue-row-btn mt-4 text-sm bg-gray-200 text-gray-700 py-1 px-3 rounded hover:bg-gray-300">+ Add
           Row</button>
-        <div id="issue-message" class="mt-3 text-sm hidden"></div>
+        <div id="issue-message" class="mt-3 text-sm hidden"
+          data-missing-source="{{ _('No source warehouse is available for batch {0}. Choose a batch with available stock.') | e }}"></div>
 
         <div class="flex justify-end gap-4 mt-6">
           <button type="button"
@@ -582,7 +584,7 @@
     function createReceiptRowHTML() {
       return `
           <tr class="even:bg-gray-50">
-              <td data-label="Batch No." class="p-2"><input type="text" placeholder="Scan/Enter Batch" onblur="fetchReceiptBatchData(this)" class="border p-2 rounded w-full batch-no"></td>
+              <td data-label="Batch No." class="p-2"><input type="text" placeholder="Scan/Enter Batch" oninput="clearReceiptBatchData(this)" onblur="fetchReceiptBatchData(this)" class="border p-2 rounded w-full batch-no"></td>
               <td data-label="Item Code" class="p-2"><input type="text" class="border p-2 rounded w-full bg-gray-100 item-code" readonly></td>
               <td data-label="Warehouse" class="p-2"><input type="text" class="border p-2 rounded w-full bg-gray-100 warehouse" readonly></td>
               <td data-label="Avail Qty" class="p-2"><input type="number" class="border p-2 rounded w-full bg-gray-100 available-qty text-right" readonly></td>
@@ -621,11 +623,12 @@
     });
 
     async function fetchReceiptBatchData(element) {
-      await fetchBatchData(element, false);
+      clearReceiptBatchData(element);
+      await fetchBatchData(element, true);
     }
 
     async function fetchIssueBatchData(element) {
-      await fetchBatchData(element, true);
+      await fetchBatchData(element);
     }
     async function saveReceipt() {
       const receiptForm = document.getElementById('receiptForm');
@@ -652,13 +655,14 @@
       }
 
       const items = rows.map(row => {
-        const batchNo = (row.querySelector('.batch-no').value || '').trim();
+        const batchInput = row.querySelector('.batch-no');
+        const batchNo = batchInput.value.trim();
         const itemCode = (row.querySelector('.item-code').value || '').trim();
         const warehouse = (row.querySelector('.warehouse').value || '').trim();
         const qty = parseFloat(row.querySelector('.qty').value) || 0;
 
         return {
-          batch_no: batchNo,
+          batch_no: batchInput.dataset.resolvedBatch === batchNo ? batchNo : '',
           item_code: itemCode,
           warehouse: warehouse,
           qty: qty
@@ -676,9 +680,12 @@
         }
       }
 
+      const now = new Date();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
       const payload = {
-        posting_date: new Date().toISOString().split('T')[0],
-        posting_time: new Date().toTimeString().split(' ')[0],
+        posting_date: `${now.getFullYear()}-${month}-${day}`,
+        posting_time: now.toTimeString().split(' ')[0],
         machine_name: (machineInput.value || '').trim(),
         operator_name: (operatorInput.value || '').trim(),
         receipt_comments: (receipt_comments.value || '').trim(),
@@ -704,6 +711,7 @@
           tbody.innerHTML = '';
           machineInput.value = '';
           operatorInput.value = '';
+          document.getElementById('receipt_comments').value = '';
           document.querySelectorAll('.add-receipt-row-btn')[0].click();
         } else {
           throw new Error(data.message?.message || 'Failed to create receipt');
@@ -757,8 +765,11 @@
       });
 
       for (const it of items) {
-        if (!it.item_code || !it.qty || it.qty <= 0) {
-          messageEl.textContent = 'Each row requires valid Item and positive Qty';
+        const invalidItem = !it.item_code || !it.qty || it.qty <= 0;
+        if (invalidItem || !it.s_warehouse) {
+          messageEl.textContent = invalidItem
+            ? 'Each row requires valid Item and positive Qty'
+            : messageEl.dataset.missingSource.replace('{0}', () => it.batch_no);
           messageEl.classList.remove('hidden');
           messageEl.classList.add('text-red-600');
           saveSpinner.classList.add('hidden');
@@ -768,9 +779,12 @@
         }
       }
 
+      const now = new Date();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
       const payload = {
-        posting_date: (new Date()).toISOString().slice(0, 10),
-        posting_time: (new Date()).toTimeString().split(' ')[0],
+        posting_date: `${now.getFullYear()}-${month}-${day}`,
+        posting_time: now.toTimeString().split(' ')[0],
         from_warehouse: items[0].s_warehouse || '',
         items: items,
         sales_order_no: salesOrderInput ? salesOrderInput.value.trim() : '',
@@ -800,12 +814,18 @@
         if (data && ((data.message && data.message.status === 'success') || (data.message && data.message.name) || data.status === 'success')) {
           tbody.innerHTML = '';
           document.querySelectorAll('.add-issue-row-btn')[0].click();
-          if (salesOrderInput) salesOrderInput.value = '';
+          if (salesOrderInput) {
+            salesOrderInput.value = '';
+            if (window.jQuery?.fn.select2) {
+              window.jQuery(salesOrderInput).trigger('change.select2');
+            }
+          }
           if (salesmanInput) salesmanInput.value = '';
           if (machineInput) machineInput.value = '';
           if (operatorInput) operatorInput.value = '';
           if (issueComments) issueComments.value = '';
-          messageEl.textContent = 'Material Issued Successfully: ' + ((data.message && data.message.name) || '');
+          const entryName = data.message?.message?.name || data.message?.name || '';
+          messageEl.textContent = 'Material Issued Successfully: ' + entryName;
           messageEl.classList.remove('hidden');
           messageEl.classList.add('text-green-600');
         } else {

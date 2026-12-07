@@ -1,73 +1,93 @@
+function clearReceiptBatchData(element) {
+  clearChangedBatchData(element);
+}
 
-async function fetchBatchData(element) {
+function clearChangedBatchData(element) {
+  if (element.dataset.resolvedBatch !== element.value.trim()) clearBatchData(element);
+}
+
+function clearBatchData(element) {
+  delete element.dataset.resolvedBatch;
+  const row = element.closest('tr');
+  row.querySelector('.item-code').value = '';
+  row.querySelector('.available-qty').value = '';
+
+  const warehouse = row.querySelector('.warehouse') || row.querySelector('.s-warehouse');
+  if (warehouse?.tagName === 'SELECT') {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.readOnly = true;
+    input.className = warehouse.className;
+    input.classList.remove('bg-white');
+    input.classList.add('bg-gray-100');
+    input.id = warehouse.id;
+    input.name = warehouse.name;
+    warehouse.replaceWith(input);
+  } else if (warehouse) {
+    warehouse.value = '';
+  }
+}
+
+document.getElementById('issueModal')?.addEventListener('input', event => {
+  if (event.target.matches('.batch-no')) clearChangedBatchData(event.target);
+});
+
+function showBatchLookupError(element, feedback, message) {
+  clearBatchData(element);
+  if (feedback) {
+    feedback.textContent = message;
+    feedback.classList.remove('hidden');
+  }
+}
+
+async function fetchBatchData(element, includeReceiptDestinations = false) {
+  if (element.disabled) return;
+
   const batchNo = element.value.trim();
   const row = element.closest('tr');
-  
-  const modalError = row.closest('form').querySelector('#receiptModalError, #issue-message');
+  const form = row.closest('form');
+  const modalError = form.querySelector('#receiptModalError, #issue-message');
   if (modalError) {
     modalError.textContent = '';
     modalError.classList.add('hidden');
   }
-  
-  if (!batchNo) {
-    row.querySelector('.item-code').value = '';
-    const warehouseInput = row.querySelector('.warehouse') || row.querySelector('.s-warehouse');
-    if (warehouseInput) warehouseInput.value = '';
-    
-    row.querySelector('.available-qty').value = '';
-    return;
-  }
-  
+
+  clearChangedBatchData(element);
+  if (!batchNo) return;
+
   element.disabled = true;
   try {
-    const res = await fetch(`/api/method/dana_erp.stock.get_batch_details?batch_no=${encodeURIComponent(batchNo)}`, { credentials: 'include' });
+    const receiptQuery = includeReceiptDestinations ? '&include_receipt_destinations=1' : '';
+    const res = await fetch(`/api/method/dana_erp.stock.get_batch_details?batch_no=${encodeURIComponent(batchNo)}${receiptQuery}`, { credentials: 'include' });
+    if (res.ok === false) throw new Error(`Batch lookup returned HTTP ${res.status}`);
     const raw = await res.json();
-    element.disabled = false;
-    
-    if (!raw || raw.message == null) {
-      if (modalError) {
-        modalError.textContent = 'Invalid response from server';
-        modalError.classList.remove('hidden');
-      }
-      row.querySelector('.item-code').value = '';
-      
-      const warehouseInput = row.querySelector('.warehouse') || row.querySelector('.s-warehouse');
-      if (warehouseInput) warehouseInput.value = '';
-      
-      row.querySelector('.available-qty').value = '';
+    if (element.value.trim() !== batchNo) return;
+
+    const outer = raw?.message;
+    if (outer?.status === 'error') {
+      showBatchLookupError(element, modalError, outer.message || 'Batch not found');
       return;
     }
-    
-    const outer = raw.message;
-    if (outer.status === 'error') {
-      if (modalError) {
-        modalError.textContent = outer.message || 'Batch not found';
-        modalError.classList.remove('hidden');
-      }
-      row.querySelector('.item-code').value = '';
-      const warehouseInput = row.querySelector('.warehouse') || row.querySelector('.s-warehouse');
-      if (warehouseInput) {
-        if (warehouseInput.tagName === 'SELECT') {
-          const input = document.createElement('input');
-          input.type = 'text';
-          input.className = warehouseInput.className;
-          input.id = warehouseInput.id || '';
-          input.name = warehouseInput.name || '';
-          warehouseInput.replaceWith(input);
-          input.value = '';
-        } else {
-          warehouseInput.value = '';
-        }
-      }
-      
-      row.querySelector('.available-qty').value = '';
+
+    const msg = outer?.message;
+    if (outer?.status !== 'success' ||
+        typeof msg?.item_code !== 'string' || !msg.item_code.trim() ||
+        !Number.isFinite(msg.batch_qty) ||
+        !Array.isArray(msg.warehouses) || msg.warehouses.some(w =>
+          typeof w?.warehouse !== 'string' || !w.warehouse.trim() || !Number.isFinite(w.available_qty)
+        ) ||
+        (msg.batch_warehouse !== undefined && typeof msg.batch_warehouse !== 'string') ||
+        (includeReceiptDestinations && msg.receipt_destinations !== undefined &&
+          (!Array.isArray(msg.receipt_destinations) ||
+            msg.receipt_destinations.some(warehouse => typeof warehouse !== 'string' || !warehouse.trim())))) {
+      showBatchLookupError(element, modalError, 'Invalid response from server');
       return;
     }
-    
-    const msg = outer.message || {};
-    row.querySelector('.item-code').value = msg.item_code || '';
+
+    element.dataset.resolvedBatch = batchNo;
+    row.querySelector('.item-code').value = msg.item_code;
     const warehouseInput = row.querySelector('.warehouse') || row.querySelector('.s-warehouse');
-    const warehouses = Array.isArray(msg.warehouses) ? msg.warehouses : [];
+    const warehouses = msg.warehouses;
     
     if (warehouseInput) {
       if (warehouses.length > 1) {
@@ -92,10 +112,30 @@ async function fetchBatchData(element) {
           warehouseInput.value = w.warehouse || '';
         }
         row.querySelector('.available-qty').value = (w.available_qty != null) ? w.available_qty : (msg.batch_qty || '');
+      } else if (includeReceiptDestinations && msg.receipt_destinations?.length) {
+        const select = document.createElement('select');
+        select.className = warehouseInput.className;
+        select.classList.remove('bg-gray-100');
+        select.classList.add('bg-white');
+        select.id = warehouseInput.id;
+        select.name = warehouseInput.name;
+        select.add(new Option(form.dataset.warehousePlaceholder, ''));
+        for (const warehouse of msg.receipt_destinations) {
+          select.add(new Option(warehouse, warehouse));
+        }
+        const wasDestinationSelect = warehouseInput.options?.[0]?.value === '';
+        if (wasDestinationSelect && msg.receipt_destinations.includes(warehouseInput.value)) {
+          select.value = warehouseInput.value;
+        }
+        warehouseInput.replaceWith(select);
+        row.querySelector('.available-qty').value = msg.batch_qty;
+        select.focus();
+        return;
       } else {
         if (warehouseInput.tagName === 'SELECT') {
           const input = document.createElement('input');
           input.type = 'text';
+          input.readOnly = includeReceiptDestinations;
           input.className = warehouseInput.className;
           input.id = warehouseInput.id || '';
           input.name = warehouseInput.name || '';
@@ -112,14 +152,13 @@ async function fetchBatchData(element) {
     
     row.querySelector('.qty').focus();
   } catch (err) {
-    element.disabled = false;
-    if (modalError) {
-      modalError.textContent = 'Error fetching batch details';
-      modalError.classList.remove('hidden');
+    if (element.value.trim() === batchNo) {
+      showBatchLookupError(element, modalError, 'Error fetching batch details');
     }
     console.error(err);
+  } finally {
+    element.disabled = false;
   }
-
 }
 
 

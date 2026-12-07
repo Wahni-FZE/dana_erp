@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-7
+title: Clear stale rows when stock form batch lookup fails
+requirements:
+  - REQ-1@1
