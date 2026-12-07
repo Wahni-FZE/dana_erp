@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-30
+title: HR-01 | Apply remaining half-day attendance through HRMS
+requirements:
+  - REQ-4@1

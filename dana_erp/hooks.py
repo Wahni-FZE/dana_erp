@@ -281,6 +281,4 @@ override_whitelisted_methods = {
 override_whitelisted_methods.update({
     "erpnext.hr.doctype.employee_attendance_tool.employee_attendance_tool.mark_employee_attendance":
         "dana_erp.hooks.mark_employee_attendance_custom",
-    "hrms.hr.doctype.employee_attendance_tool.employee_attendance_tool.mark_employee_attendance":
-        "dana_erp.hooks.mark_employee_attendance_custom",
 })
