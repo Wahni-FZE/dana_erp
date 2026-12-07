@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-12
+title: Clear Comments after a successful receipt save
+requirements:
+  - REQ-1@1

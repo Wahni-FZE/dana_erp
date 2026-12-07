@@ -711,6 +711,7 @@
           tbody.innerHTML = '';
           machineInput.value = '';
           operatorInput.value = '';
+          document.getElementById('receipt_comments').value = '';
           document.querySelectorAll('.add-receipt-row-btn')[0].click();
         } else {
           throw new Error(data.message?.message || 'Failed to create receipt');
