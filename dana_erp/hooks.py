@@ -103,8 +103,10 @@ doc_events = {
                 "validate":"dana_erp.validations.salary_slip_validation"
         },
         "Sales Order": {
-                "validate":"dana_erp.validations.sales_order_validation",
-                "validate":"dana_erp.validations.sales_order_stamp_validation",
+                "validate": [
+                        "dana_erp.validations.sales_order_validation",
+                        "dana_erp.validations.sales_order_stamp_validation",
+                ],
         },
 }
 
