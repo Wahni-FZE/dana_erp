@@ -75,21 +75,29 @@ function setup() {
 
   const batchNumber = element('eb-batch-no');
   const field = name => element(`eb-${name}`);
+  const saveButton = element('edit-batch-save');
+  const save = () => element('edit-batch-form').fire('submit', { preventDefault() {} });
   return {
     field,
     posts,
     message: element('edit-batch-message'),
-    saveButton: element('edit-batch-save'),
+    saveButton,
     enterBatch(batch) {
       batchNumber.value = batch;
       batchNumber.fire('input');
     },
     lookup(reply) {
       answerLookup = reply;
-      return batchNumber.fire('blur');
+      return batchNumber.fire('blur', { relatedTarget: null });
+    },
+    async clickUpdateFromBatchNumber(reply) {
+      answerLookup = reply;
+      const blur = batchNumber.fire('blur', { relatedTarget: saveButton });
+      if (!saveButton.disabled) await save();
+      await blur;
     },
     cancel: () => element('edit-batch-cancel').fire('click'),
-    save: () => element('edit-batch-form').fire('submit', { preventDefault() {} }),
+    save,
   };
 }
 
@@ -143,6 +151,19 @@ test('Update Batch waits for the current lookup and sends the new batch values a
       custom_comments: 'New comment B',
     },
   }]);
+});
+
+test('one Update Batch click saves the loaded batch after refocusing Batch No', async () => {
+  const form = setup();
+  form.enterBatch('B');
+  await form.lookup(() => batchReply('B'));
+  form.field('physical-location').value = 'Typed for B';
+
+  await form.clickUpdateFromBatchNumber(() => batchReply('B'));
+
+  assert.equal(form.posts.length, 1);
+  assert.equal(form.posts[0].payload.batch_no, 'B');
+  assert.equal(form.posts[0].payload.custom_physical_locations, 'Typed for B');
 });
 
 test('a canceled lookup cannot replace the next batch details', async () => {
