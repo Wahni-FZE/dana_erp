@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-18
+title: Show searchable stock lists on the stock portal
+requirements:
+  - REQ-2@1

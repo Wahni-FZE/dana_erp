@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-17
+title: Clear stale Batch Edit fields when the batch changes
+requirements:
+  - REQ-2@1

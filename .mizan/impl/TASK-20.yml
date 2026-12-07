@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-20
+title: "Integrate RUN-2: Fix DOC-1 findings: Batch Edit and stock lists"
+requirements:
+  - REQ-2@1
