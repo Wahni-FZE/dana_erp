@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-40
+title: Save the chosen Sales Order number on a Material Issue
+requirements:
+  - REQ-5@1

@@ -336,6 +336,7 @@ def create_material_issue(data=None):
     se.remark = data.get("remarks") or data.get("remark") or ""
     sales_order = data.get("custom_sales_order_no")
     se.sales_order = sales_order
+    se.sales_order_number = sales_order
     if sales_order:
         sales_person = frappe.db.get_value("Sales Order", sales_order, "sales_person")
         if sales_person:

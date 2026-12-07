@@ -65,7 +65,7 @@ class TestStockEntryComments(TestCase):
 
         self.assertEqual(
             (entry.custom_comments, entry.sales_order_number, entry.sales_order),
-            ("Issue comment", None, "SO-1"),
+            ("Issue comment", "SO-1", "SO-1"),
         )
         self.assertEqual(entry.remark, "Separate remark")
 
@@ -81,5 +81,19 @@ class TestStockEntryComments(TestCase):
         entry = stock.create_material_issue(json.dumps(data))
 
         self.assertFalse(entry.custom_comments)
-        self.assertFalse(entry.sales_order_number)
+        self.assertEqual(entry.sales_order_number, "SO-1")
         self.assertEqual(entry.sales_order, "SO-1")
+
+    def test_issue_without_sales_order_leaves_order_fields_empty(self):
+        self.enterContext(patch.object(frappe, "log_error"))
+        data = {
+            **self.data,
+            "issue_comments": "Issue comment",
+            "custom_sales_order_no": "",
+        }
+
+        entry = stock.create_material_issue(json.dumps(data))
+
+        self.assertEqual(entry.custom_comments, "Issue comment")
+        self.assertFalse(entry.sales_order_number)
+        self.assertFalse(entry.sales_order)
