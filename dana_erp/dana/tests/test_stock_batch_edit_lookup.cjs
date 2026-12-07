@@ -90,9 +90,9 @@ function setup() {
       answerLookup = reply;
       return batchNumber.fire('blur', { relatedTarget: null });
     },
-    async clickUpdateFromBatchNumber(reply) {
+    async clickUpdateFromBatchNumber(reply, relatedTarget = saveButton) {
       answerLookup = reply;
-      const blur = batchNumber.fire('blur', { relatedTarget: saveButton });
+      const blur = batchNumber.fire('blur', { relatedTarget });
       if (!saveButton.disabled) await save();
       await blur;
     },
@@ -107,15 +107,46 @@ test('changing the batch clears the typed location immediately and displays the 
   await form.lookup(() => batchReply('A'));
   form.field('physical-location').value = 'Typed for A';
 
-  await form.lookup(() => batchReply('A'));
-  assert.equal(form.field('physical-location').value, 'Typed for A');
-
   form.enterBatch('B');
   const beforeLookup = form.field('physical-location').value;
   await form.lookup(() => batchReply('B'));
   assert.equal(beforeLookup, '');
   assert.equal(form.field('physical-location').value, '');
   assert.equal(form.field('physical-location-label').value, 'Location B');
+});
+
+test('blurring the same trimmed batch keeps unsaved edits without another lookup', async () => {
+  const form = setup();
+  form.enterBatch('A');
+  await form.lookup(() => batchReply('A'));
+  form.field('comments').value = 'Edited comment A';
+  form.field('physical-location').value = 'Typed for A';
+
+  form.enterBatch(' A ');
+  let lookups = 0;
+  await form.lookup(() => {
+    lookups++;
+    return batchReply('A');
+  });
+
+  assert.equal(form.field('comments').value, 'Edited comment A');
+  assert.equal(form.field('physical-location').value, 'Typed for A');
+  assert.equal(lookups, 0);
+  assert.equal(form.saveButton.disabled, false);
+});
+
+test('blurring an empty batch number clears the lookup message', async () => {
+  const form = setup();
+  form.enterBatch('UNKNOWN');
+  await form.lookup(() => Response.json({ message: { status: 'error', message: 'Batch not found' } }));
+  assert.equal(form.message.classList.contains('hidden'), false);
+
+  form.enterBatch(' ');
+  await form.lookup(() => assert.fail('An empty batch number must not trigger a lookup'));
+
+  assert.equal(form.message.textContent, '');
+  assert.equal(form.message.classList.contains('hidden'), true);
+  assert.equal(form.saveButton.disabled, true);
 });
 
 test('Update Batch waits for the current lookup and sends the new batch values and edits', async () => {
@@ -166,6 +197,19 @@ test('one Update Batch click saves the loaded batch after refocusing Batch No', 
   assert.equal(form.posts[0].payload.custom_physical_locations, 'Typed for B');
 });
 
+test('one Update Batch click saves the edited comment when blur has no related target', async () => {
+  const form = setup();
+  form.enterBatch('B');
+  await form.lookup(() => batchReply('B'));
+  form.field('comments').value = 'Edited comment B';
+
+  await form.clickUpdateFromBatchNumber(() => batchReply('B'), null);
+
+  assert.equal(form.posts.length, 1);
+  assert.equal(form.posts[0].payload.batch_no, 'B');
+  assert.equal(form.posts[0].payload.custom_comments, 'Edited comment B');
+});
+
 test('a canceled lookup cannot replace the next batch details', async () => {
   const form = setup();
   form.enterBatch('A');
@@ -189,23 +233,23 @@ const failures = [
   }), 'Batch not found'],
   ['invalid envelope for a new batch', 'B', () => Response.json({}),
     'Invalid response from server'],
-  ['invalid details on re-blur', 'A', () => Response.json({
+  ['invalid details', 'B', () => Response.json({
     message: { status: 'success', message: {} },
   }), 'Invalid response from server'],
-  ['invalid warehouse details on re-blur', 'A', () => Response.json({
-    message: { status: 'success', message: { item_code: 'Item A', warehouses: [{}] } },
+  ['invalid warehouse details', 'B', () => Response.json({
+    message: { status: 'success', message: { item_code: 'Item B', warehouses: [{}] } },
   }), 'Invalid response from server'],
-  ['invalid booking on re-blur', 'A', () => batchReply('A', { book_for_salesperson: {} }),
+  ['invalid booking', 'B', () => batchReply('B', { book_for_salesperson: {} }),
     'Invalid response from server'],
-  ['invalid machine on re-blur', 'A', () => batchReply('A', { machine_name: 0 }),
+  ['invalid machine', 'B', () => batchReply('B', { machine_name: 0 }),
     'Invalid response from server'],
-  ['invalid operator on re-blur', 'A', () => batchReply('A', { operator_name: false }),
+  ['invalid operator', 'B', () => batchReply('B', { operator_name: false }),
     'Invalid response from server'],
-  ['invalid location on re-blur', 'A', () => batchReply('A', { custom_physical_locations: [] }),
+  ['invalid location', 'B', () => batchReply('B', { custom_physical_locations: [] }),
     'Invalid response from server'],
-  ['invalid comments on re-blur', 'A', () => batchReply('A', { custom_comments: 10 }),
+  ['invalid comments', 'B', () => batchReply('B', { custom_comments: 10 }),
     'Invalid response from server'],
-  ['HTTP failure on re-blur', 'A', () => Response.json({}, { status: 503 }),
+  ['HTTP failure', 'B', () => Response.json({}, { status: 503 }),
     'Error fetching batch details'],
 ];
 

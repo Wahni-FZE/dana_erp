@@ -277,12 +277,11 @@ document.addEventListener('DOMContentLoaded', function () {
   batchNoInput.addEventListener('input', function () {
     if (batchNoInput.value.trim() !== loadedBatch) clearBatchFields();
   });
-  batchNoInput.addEventListener('blur', async function (ev) {
+  batchNoInput.addEventListener('blur', async function () {
     if (batchNoInput.disabled) return;
 
     const batch = batchNoInput.value.trim();
-    // This blur precedes the submit click. Keep the loaded batch ready to save.
-    if (batch && batch === loadedBatch && ev.relatedTarget === saveBtn) return;
+    if (batch && batch === loadedBatch) return;
 
     clearMessage();
     if (batch !== loadedBatch) clearBatchFields();

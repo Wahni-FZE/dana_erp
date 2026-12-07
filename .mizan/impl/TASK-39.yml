@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-39
+title: Preserve unsaved edits when Batch No is unchanged
+requirements:
+  - REQ-5@1
