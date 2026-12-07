@@ -118,7 +118,8 @@
     class="modal fixed inset-0 bg-gray-900 bg-opacity-50 flex justify-center items-start p-4 opacity-0">
     <div class="modal-content bg-white my-8 p-6 rounded-lg shadow-xl w-full max-w-4xl transform -translate-y-10">
       <h2 class="text-xl font-semibold mb-4 text-gray-700">New Material Receipt</h2>
-      <form id="receiptForm" onsubmit="event.preventDefault();">
+      <form id="receiptForm" onsubmit="event.preventDefault();"
+        data-warehouse-placeholder="{{ _('Select Warehouse') | e }}">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <select id="machine_name" class="border p-2 rounded w-full">
             <option value="">Select Machine</option>
@@ -582,7 +583,7 @@
     function createReceiptRowHTML() {
       return `
           <tr class="even:bg-gray-50">
-              <td data-label="Batch No." class="p-2"><input type="text" placeholder="Scan/Enter Batch" onblur="fetchReceiptBatchData(this)" class="border p-2 rounded w-full batch-no"></td>
+              <td data-label="Batch No." class="p-2"><input type="text" placeholder="Scan/Enter Batch" oninput="clearReceiptBatchData(this)" onblur="fetchReceiptBatchData(this)" class="border p-2 rounded w-full batch-no"></td>
               <td data-label="Item Code" class="p-2"><input type="text" class="border p-2 rounded w-full bg-gray-100 item-code" readonly></td>
               <td data-label="Warehouse" class="p-2"><input type="text" class="border p-2 rounded w-full bg-gray-100 warehouse" readonly></td>
               <td data-label="Avail Qty" class="p-2"><input type="number" class="border p-2 rounded w-full bg-gray-100 available-qty text-right" readonly></td>
@@ -621,11 +622,12 @@
     });
 
     async function fetchReceiptBatchData(element) {
-      await fetchBatchData(element, false);
+      clearReceiptBatchData(element);
+      await fetchBatchData(element, true);
     }
 
     async function fetchIssueBatchData(element) {
-      await fetchBatchData(element, true);
+      await fetchBatchData(element);
     }
     async function saveReceipt() {
       const receiptForm = document.getElementById('receiptForm');
@@ -652,13 +654,14 @@
       }
 
       const items = rows.map(row => {
-        const batchNo = (row.querySelector('.batch-no').value || '').trim();
+        const batchInput = row.querySelector('.batch-no');
+        const batchNo = batchInput.value.trim();
         const itemCode = (row.querySelector('.item-code').value || '').trim();
         const warehouse = (row.querySelector('.warehouse').value || '').trim();
         const qty = parseFloat(row.querySelector('.qty').value) || 0;
 
         return {
-          batch_no: batchNo,
+          batch_no: batchInput.dataset.resolvedBatch === batchNo ? batchNo : '',
           item_code: itemCode,
           warehouse: warehouse,
           qty: qty

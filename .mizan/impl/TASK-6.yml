@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-6
+title: Offer destination warehouses for depleted receipt batches
+requirements:
+  - REQ-1@1

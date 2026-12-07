@@ -54,7 +54,7 @@ def _set_doc_value_if_field_exists(doc, candidates, value):
 
 
 @frappe.whitelist(allow_guest=False)
-def get_batch_details(batch_no):
+def get_batch_details(batch_no, include_receipt_destinations=0):
     """
     Returns details for batch + warehouse wise available qty
     AND also returns fields needed by Batch Edit modal:
@@ -111,7 +111,7 @@ def get_batch_details(batch_no):
         "description",
     ], default="")
 
-    return {
+    response = {
         "status": "success",
         "message": {
             "item_code": item_code,
@@ -127,8 +127,22 @@ def get_batch_details(batch_no):
             "operator_name": operator_name,
             "custom_physical_locations": physical_locations,
             "custom_comments": comments,
-        }
+        },
     }
+    if cint(include_receipt_destinations) and not warehouses:
+        company = frappe.defaults.get_global_default("company")
+        response["message"]["receipt_destinations"] = (
+            frappe.get_list(
+                "Warehouse",
+                filters={"company": company, "disabled": 0, "is_group": 0},
+                order_by="name asc",
+                pluck="name",
+            )
+            if company
+            else []
+        )
+
+    return response
 
 
 @frappe.whitelist(methods=["POST"])

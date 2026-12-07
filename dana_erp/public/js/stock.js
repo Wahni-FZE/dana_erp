@@ -1,9 +1,33 @@
+function clearReceiptBatchData(element) {
+  if (element.dataset.resolvedBatch === element.value.trim()) return;
 
-async function fetchBatchData(element) {
+  delete element.dataset.resolvedBatch;
+  const row = element.closest('tr');
+  row.querySelector('.item-code').value = '';
+  row.querySelector('.available-qty').value = '';
+
+  const warehouse = row.querySelector('.warehouse');
+  if (warehouse.tagName === 'SELECT') {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.readOnly = true;
+    input.className = warehouse.className;
+    input.classList.remove('bg-white');
+    input.classList.add('bg-gray-100');
+    input.id = warehouse.id;
+    input.name = warehouse.name;
+    warehouse.replaceWith(input);
+  } else {
+    warehouse.value = '';
+  }
+}
+
+async function fetchBatchData(element, includeReceiptDestinations = false) {
   const batchNo = element.value.trim();
   const row = element.closest('tr');
   
-  const modalError = row.closest('form').querySelector('#receiptModalError, #issue-message');
+  const form = row.closest('form');
+  const modalError = form.querySelector('#receiptModalError, #issue-message');
   if (modalError) {
     modalError.textContent = '';
     modalError.classList.add('hidden');
@@ -20,9 +44,11 @@ async function fetchBatchData(element) {
   
   element.disabled = true;
   try {
-    const res = await fetch(`/api/method/dana_erp.stock.get_batch_details?batch_no=${encodeURIComponent(batchNo)}`, { credentials: 'include' });
+    const receiptQuery = includeReceiptDestinations ? '&include_receipt_destinations=1' : '';
+    const res = await fetch(`/api/method/dana_erp.stock.get_batch_details?batch_no=${encodeURIComponent(batchNo)}${receiptQuery}`, { credentials: 'include' });
     const raw = await res.json();
     element.disabled = false;
+    if (includeReceiptDestinations && element.value.trim() !== batchNo) return;
     
     if (!raw || raw.message == null) {
       if (modalError) {
@@ -65,6 +91,7 @@ async function fetchBatchData(element) {
     }
     
     const msg = outer.message || {};
+    if (includeReceiptDestinations) element.dataset.resolvedBatch = batchNo;
     row.querySelector('.item-code').value = msg.item_code || '';
     const warehouseInput = row.querySelector('.warehouse') || row.querySelector('.s-warehouse');
     const warehouses = Array.isArray(msg.warehouses) ? msg.warehouses : [];
@@ -92,10 +119,30 @@ async function fetchBatchData(element) {
           warehouseInput.value = w.warehouse || '';
         }
         row.querySelector('.available-qty').value = (w.available_qty != null) ? w.available_qty : (msg.batch_qty || '');
+      } else if (includeReceiptDestinations && msg.receipt_destinations?.length) {
+        const select = document.createElement('select');
+        select.className = warehouseInput.className;
+        select.classList.remove('bg-gray-100');
+        select.classList.add('bg-white');
+        select.id = warehouseInput.id;
+        select.name = warehouseInput.name;
+        select.add(new Option(form.dataset.warehousePlaceholder, ''));
+        for (const warehouse of msg.receipt_destinations) {
+          select.add(new Option(warehouse, warehouse));
+        }
+        const wasDestinationSelect = warehouseInput.options?.[0]?.value === '';
+        if (wasDestinationSelect && msg.receipt_destinations.includes(warehouseInput.value)) {
+          select.value = warehouseInput.value;
+        }
+        warehouseInput.replaceWith(select);
+        row.querySelector('.available-qty').value = msg.batch_qty;
+        select.focus();
+        return;
       } else {
         if (warehouseInput.tagName === 'SELECT') {
           const input = document.createElement('input');
           input.type = 'text';
+          input.readOnly = includeReceiptDestinations;
           input.className = warehouseInput.className;
           input.id = warehouseInput.id || '';
           input.name = warehouseInput.name || '';
