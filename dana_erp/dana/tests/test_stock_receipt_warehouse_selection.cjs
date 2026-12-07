@@ -163,6 +163,53 @@ test('a receipt with no eligible destinations cannot post a blank warehouse', as
   assert.equal(receipt.feedback.textContent, 'Please fill all fields with valid values');
 });
 
+test('looking up the same depleted batch again keeps its eligible destination for saving', async () => {
+  const receipt = setup({ ...noStock, receipt_destinations: ['Reserve - RC', 'Shipping - RC'] });
+  await receipt.lookup();
+  receipt.warehouse().value = 'Shipping - RC';
+
+  await receipt.lookup();
+
+  assert.equal(receipt.warehouse().value, 'Shipping - RC');
+  assert.equal(receipt.available(), '0');
+  await receipt.save();
+  assert.deepEqual(receipt.posts[0].items, [{
+    batch_no: 'BATCH-1', item_code: 'ITEM-1', warehouse: 'Shipping - RC', qty: 1,
+  }]);
+});
+
+test('looking up the same depleted batch clears a destination that becomes ineligible', async () => {
+  let destinations = ['Reserve - RC', 'Shipping - RC'];
+  const receipt = setup(() => ({ ...noStock, receipt_destinations: destinations }));
+  await receipt.lookup();
+  receipt.warehouse().value = 'Shipping - RC';
+
+  destinations = ['Reserve - RC'];
+  await receipt.lookup();
+  await receipt.save();
+
+  assert.equal(receipt.warehouse().value, '');
+  assert.deepEqual(receipt.warehouse().options.map(option => option.value), ['', 'Reserve - RC']);
+  assert.equal(receipt.posts.length, 0);
+});
+
+test('a newly depleted batch does not use its former stock warehouse as a selected destination', async () => {
+  let details = {
+    ...noStock, batch_qty: 4, warehouses: [{ warehouse: 'Reserve - RC', available_qty: 4 }],
+  };
+  const receipt = setup(() => details);
+  await receipt.lookup();
+  assert.equal(receipt.warehouse().value, 'Reserve - RC');
+
+  details = { ...noStock, receipt_destinations: ['Reserve - RC', 'Shipping - RC'] };
+  await receipt.lookup();
+  await receipt.save();
+
+  assert.equal(receipt.available(), '0');
+  assert.equal(receipt.warehouse().value, '');
+  assert.equal(receipt.posts.length, 0);
+});
+
 test('clearing a depleted batch removes its destinations from the same row', async () => {
   const receipt = setup({ ...noStock, receipt_destinations: ['Reserve - RC'] });
   await receipt.lookup();

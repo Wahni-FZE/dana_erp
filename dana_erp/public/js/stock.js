@@ -130,6 +130,10 @@ async function fetchBatchData(element, includeReceiptDestinations = false) {
         for (const warehouse of msg.receipt_destinations) {
           select.add(new Option(warehouse, warehouse));
         }
+        const wasDestinationSelect = warehouseInput.options?.[0]?.value === '';
+        if (wasDestinationSelect && msg.receipt_destinations.includes(warehouseInput.value)) {
+          select.value = warehouseInput.value;
+        }
         warehouseInput.replaceWith(select);
         row.querySelector('.available-qty').value = msg.batch_qty;
         select.focus();
