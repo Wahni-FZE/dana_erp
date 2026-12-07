@@ -76,6 +76,7 @@ async function fetchBatchData(element, includeReceiptDestinations = false) {
         !Array.isArray(msg.warehouses) || msg.warehouses.some(w =>
           typeof w?.warehouse !== 'string' || !w.warehouse.trim() || !Number.isFinite(w.available_qty)
         ) ||
+        (msg.batch_warehouse !== undefined && typeof msg.batch_warehouse !== 'string') ||
         (includeReceiptDestinations && msg.receipt_destinations !== undefined &&
           (!Array.isArray(msg.receipt_destinations) ||
             msg.receipt_destinations.some(warehouse => typeof warehouse !== 'string' || !warehouse.trim())))) {

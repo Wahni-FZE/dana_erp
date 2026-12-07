@@ -19,12 +19,20 @@ class Field extends EventTarget {
   disabled = false;
   tagName = 'INPUT';
   textContent = '';
-  value = '';
+  #value = '';
   selectedOptions = [];
 
   constructor() {
     super();
     this.classList.remove = this.classList.delete;
+  }
+
+  get value() {
+    return this.#value;
+  }
+
+  set value(value) {
+    this.#value = String(value);
   }
 
   set innerHTML(html) {
@@ -169,6 +177,9 @@ const failures = [
   ['malformed warehouse option', () => response(JSON.stringify({ message: {
     status: 'success', message: { item_code: 'WRONG-ITEM', batch_qty: 9, warehouses: [{}] },
   } })), 'Invalid response from server'],
+  ['malformed fallback warehouse', () => response(JSON.stringify({ message: {
+    status: 'success', message: { item_code: 'WRONG-ITEM', batch_qty: 0, warehouses: [], batch_warehouse: {} },
+  } })), 'Invalid response from server'],
 ];
 
 for (const formType of ['issue', 'receipt']) {
@@ -189,14 +200,16 @@ for (const formType of ['issue', 'receipt']) {
 
       // A repeat lookup can fail after a valid result for the same batch.
       await form.lookup(reply);
-      assert.deepEqual({
+      const failedLookup = {
         details: form.details(),
         warehouse: form.warehouse().tagName,
         batchDisabled: form.batch.disabled,
         message: form.error.textContent,
         hidden: form.error.classList.has('hidden'),
-      }, {
-        details: ['', '', ''], warehouse: 'INPUT', batchDisabled: false, message: feedback, hidden: false,
+      };
+      if (formType === 'issue') await form.save();
+      assert.deepEqual({ ...failedLookup, posts: form.posts }, {
+        details: ['', '', ''], warehouse: 'INPUT', batchDisabled: false, message: feedback, hidden: false, posts: [],
       });
       assert.notEqual(form.warehouse(), oldWarehouse);
 
