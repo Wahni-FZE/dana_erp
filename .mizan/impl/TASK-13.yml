@@ -1,0 +1,6 @@
+# Mizan receipt. Commit this file together with the code of the task.
+# Written by Mizan — do not edit by hand.
+task: TASK-13
+title: "Integrate RUN-1: Fix DOC-1 findings: stock receipt and issue forms"
+requirements:
+  - REQ-1@1
