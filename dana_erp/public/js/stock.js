@@ -309,7 +309,8 @@ document.addEventListener('DOMContentLoaded', function () {
       if (outer?.status !== 'success' ||
           typeof msg?.item_code !== 'string' || !msg.item_code.trim() ||
           (msg.batch_qty != null && !Number.isFinite(msg.batch_qty)) ||
-          (msg.batch_warehouse != null && typeof msg.batch_warehouse !== 'string') ||
+          [msg.batch_warehouse, msg.machine_name, msg.operator_name, msg.book_for_salesperson,
+            msg.custom_physical_locations, msg.custom_comments].some(value => value != null && typeof value !== 'string') ||
           !Array.isArray(warehousesFromBatch) || warehousesFromBatch.some(row => {
             const warehouse = row?.warehouse || row?.name;
             return typeof warehouse !== 'string' || !warehouse.trim() ||

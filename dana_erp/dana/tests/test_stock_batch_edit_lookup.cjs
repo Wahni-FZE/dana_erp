@@ -10,7 +10,7 @@ const batchFields = [
   'physical-location-label', 'physical-location', 'comments',
 ];
 
-function batchReply(batch) {
+function batchReply(batch, overrides = {}) {
   return Response.json({ message: {
     status: 'success',
     message: {
@@ -22,6 +22,7 @@ function batchReply(batch) {
       book_for_salesperson: `Salesperson ${batch}`,
       custom_physical_locations: `Location ${batch}`,
       custom_comments: `Comments ${batch}`,
+      ...overrides,
     },
   } });
 }
@@ -32,8 +33,10 @@ function setup() {
     if (!elements.has(id)) {
       const handlers = new Map();
       const classes = new Set();
+      let value = '';
       elements.set(id, {
-        value: '',
+        get value() { return value; },
+        set value(nextValue) { value = String(nextValue); },
         disabled: false,
         classList: {
           add: (...names) => names.forEach(name => classes.add(name)),
@@ -171,6 +174,16 @@ const failures = [
   ['invalid warehouse details on re-blur', 'A', () => Response.json({
     message: { status: 'success', message: { item_code: 'Item A', warehouses: [{}] } },
   }), 'Invalid response from server'],
+  ['invalid booking on re-blur', 'A', () => batchReply('A', { book_for_salesperson: {} }),
+    'Invalid response from server'],
+  ['invalid machine on re-blur', 'A', () => batchReply('A', { machine_name: 0 }),
+    'Invalid response from server'],
+  ['invalid operator on re-blur', 'A', () => batchReply('A', { operator_name: false }),
+    'Invalid response from server'],
+  ['invalid location on re-blur', 'A', () => batchReply('A', { custom_physical_locations: [] }),
+    'Invalid response from server'],
+  ['invalid comments on re-blur', 'A', () => batchReply('A', { custom_comments: 10 }),
+    'Invalid response from server'],
   ['HTTP failure on re-blur', 'A', () => Response.json({}, { status: 503 }),
     'Error fetching batch details'],
 ];
@@ -186,10 +199,10 @@ for (const [label, batch, reply, error] of failures) {
 
     form.enterBatch(batch);
     await form.lookup(reply);
-    assert.deepEqual(batchFields.map(name => form.field(name).value), batchFields.map(() => ''));
-    assert.equal(form.saveButton.disabled, true);
     await form.save();
     assert.deepEqual(form.posts, []);
+    assert.deepEqual(batchFields.map(name => form.field(name).value), batchFields.map(() => ''));
+    assert.equal(form.saveButton.disabled, true);
     assert.equal(form.message.textContent, error);
     assert.equal(form.message.classList.contains('hidden'), false);
   });
