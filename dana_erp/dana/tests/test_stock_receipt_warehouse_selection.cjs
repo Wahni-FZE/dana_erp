@@ -11,10 +11,16 @@ const pageHandlers = page.slice(
   page.indexOf('async function fetchReceiptBatchData('),
   page.indexOf('async function saveIssue('),
 );
+const receiptRow = page.slice(
+  page.indexOf('function createReceiptRowHTML('),
+  page.indexOf('function createIssueRowHTML('),
+);
+const batchInputHandler = receiptRow.match(/oninput="([^"]+)"/)?.[1] || '';
 
 class Field extends EventTarget {
   classList = { add() {}, remove() {} };
   className = '';
+  dataset = {};
   value = '';
   tagName = 'INPUT';
   readOnly = false;
@@ -90,10 +96,14 @@ function setup(details, { issue = false, error = false } = {}) {
         posts.push(JSON.parse(options.body.get('data')));
         return { json: async () => ({ message: { status: 'success' } }) };
       }
-      lookups.push(new URL(url, 'http://localhost'));
+      const request = new URL(url, 'http://localhost');
+      lookups.push(request);
       const reply = error
         ? { status: 'error', message: 'Batch not found' }
-        : { status: 'success', message: details };
+        : {
+            status: 'success',
+            message: typeof details === 'function' ? await details(request.searchParams.get('batch_no')) : details,
+          };
       return { json: async () => ({ message: reply }) };
     },
   };
@@ -102,6 +112,10 @@ function setup(details, { issue = false, error = false } = {}) {
   runInNewContext(stockScript + '\n' + pageHandlers, context);
 
   return {
+    editBatch(value) {
+      batch.value = value;
+      runInNewContext(`(function () { ${batchInputHandler} }).call(batch)`, { ...context, batch });
+    },
     lookup: () => issue ? context.fetchIssueBatchData(batch) : context.fetchReceiptBatchData(batch),
     save: () => context.saveReceipt(),
     warehouse: () => fields.get(warehouseClass),
@@ -147,6 +161,45 @@ test('a receipt with no eligible destinations cannot post a blank warehouse', as
   assert.equal(receipt.warehouse().value, '');
   assert.equal(receipt.posts.length, 0);
   assert.equal(receipt.feedback.textContent, 'Please fill all fields with valid values');
+});
+
+test('clearing a depleted batch removes its destinations from the same row', async () => {
+  const receipt = setup({ ...noStock, receipt_destinations: ['Reserve - RC'] });
+  await receipt.lookup();
+  receipt.warehouse().value = 'Reserve - RC';
+
+  receipt.editBatch('');
+
+  assert.equal(receipt.warehouse().tagName, 'INPUT');
+  assert.equal(receipt.warehouse().readOnly, true);
+  assert.equal(receipt.warehouse().value, '');
+  assert.equal(receipt.available(), '');
+});
+
+test('changing a depleted batch blocks saving until the new batch details arrive', async () => {
+  let resolveStock;
+  const pendingStock = new Promise(resolve => { resolveStock = resolve; });
+  const receipt = setup(batch => batch === 'BATCH-1'
+    ? { ...noStock, receipt_destinations: ['Reserve - RC'] }
+    : pendingStock);
+  await receipt.lookup();
+  receipt.warehouse().value = 'Reserve - RC';
+
+  receipt.editBatch('BATCH-2');
+  const lookup = receipt.lookup();
+  await receipt.save();
+  const postsBeforeLookupFinished = receipt.posts.length;
+  resolveStock({
+    item_code: 'ITEM-2', batch_qty: 4, warehouses: [{ warehouse: 'Stock - RC', available_qty: 4 }],
+  });
+  await lookup;
+
+  assert.equal(postsBeforeLookupFinished, 0, 'must not post the previous destination while looking up the new batch');
+  assert.equal(receipt.available(), '4');
+  await receipt.save();
+  assert.deepEqual(receipt.posts[0].items, [{
+    batch_no: 'BATCH-2', item_code: 'ITEM-2', warehouse: 'Stock - RC', qty: 1,
+  }]);
 });
 
 test('a receipt still uses its actual stocked warehouse and available quantity', async () => {

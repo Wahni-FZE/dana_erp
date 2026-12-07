@@ -1,3 +1,26 @@
+function clearReceiptBatchData(element) {
+  if (element.dataset.resolvedBatch === element.value.trim()) return;
+
+  delete element.dataset.resolvedBatch;
+  const row = element.closest('tr');
+  row.querySelector('.item-code').value = '';
+  row.querySelector('.available-qty').value = '';
+
+  const warehouse = row.querySelector('.warehouse');
+  if (warehouse.tagName === 'SELECT') {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.readOnly = true;
+    input.className = warehouse.className;
+    input.classList.remove('bg-white');
+    input.classList.add('bg-gray-100');
+    input.id = warehouse.id;
+    input.name = warehouse.name;
+    warehouse.replaceWith(input);
+  } else {
+    warehouse.value = '';
+  }
+}
 
 async function fetchBatchData(element, includeReceiptDestinations = false) {
   const batchNo = element.value.trim();
@@ -25,6 +48,7 @@ async function fetchBatchData(element, includeReceiptDestinations = false) {
     const res = await fetch(`/api/method/dana_erp.stock.get_batch_details?batch_no=${encodeURIComponent(batchNo)}${receiptQuery}`, { credentials: 'include' });
     const raw = await res.json();
     element.disabled = false;
+    if (includeReceiptDestinations && element.value.trim() !== batchNo) return;
     
     if (!raw || raw.message == null) {
       if (modalError) {
@@ -67,6 +91,7 @@ async function fetchBatchData(element, includeReceiptDestinations = false) {
     }
     
     const msg = outer.message || {};
+    if (includeReceiptDestinations) element.dataset.resolvedBatch = batchNo;
     row.querySelector('.item-code').value = msg.item_code || '';
     const warehouseInput = row.querySelector('.warehouse') || row.querySelector('.s-warehouse');
     const warehouses = Array.isArray(msg.warehouses) ? msg.warehouses : [];
