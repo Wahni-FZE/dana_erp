@@ -216,10 +216,16 @@ document.addEventListener('DOMContentLoaded', function () {
   const saveSpinner = document.getElementById('edit-batch-save-spinner');
   const cancelBtn = document.getElementById('edit-batch-cancel');
   const messageEl = document.getElementById('edit-batch-message');
-  
+  let loadedBatch = '';
+  let lookupController;
+  let saving = false;
 
-  function clearForm() {
-    batchNoInput.value = '';
+  function updateSaveButton() {
+    saveBtn.disabled = saving || !loadedBatch;
+  }
+  function clearBatchFields() {
+    loadedBatch = '';
+    updateSaveButton();
     itemCodeInput.value = '';
     qtyInput.value = '';
     warehouseInput.value = '';
@@ -229,17 +235,25 @@ document.addEventListener('DOMContentLoaded', function () {
     physicalLocationInput.value = '';
     physicalLocationInputLabel.value = '';
     commentsInput.value = '';
+  }
+  function clearForm() {
+    lookupController?.abort();
+    batchNoInput.disabled = false;
+    batchNoInput.value = '';
+    clearBatchFields();
     clearMessage();
   }
   function showButtonLoading() {
+    saving = true;
     if (saveSpinner) saveSpinner.classList.remove('hidden');
     if (saveText) saveText.textContent = 'Saving...';
-    if (saveBtn) saveBtn.disabled = true;
+    updateSaveButton();
   }
   function hideButtonLoading() {
+    saving = false;
     if (saveSpinner) saveSpinner.classList.add('hidden');
     if (saveText) saveText.textContent = 'Update Batch';
-    if (saveBtn) saveBtn.disabled = false;
+    updateSaveButton();
   }
   function showMessage(text, type) {
     if (!messageEl) return;
@@ -255,40 +269,56 @@ document.addEventListener('DOMContentLoaded', function () {
     messageEl.classList.add('hidden');
     messageEl.classList.remove('text-red-600', 'text-green-600', 'text-gray-700');
   }
+  function showLookupError(message) {
+    clearBatchFields();
+    showMessage(message, 'error');
+  }
 
+  batchNoInput.addEventListener('input', function () {
+    if (batchNoInput.value.trim() !== loadedBatch) clearBatchFields();
+  });
   batchNoInput.addEventListener('blur', async function () {
-    const batch = (batchNoInput.value || '').trim();
+    if (batchNoInput.disabled) return;
+
+    const batch = batchNoInput.value.trim();
     clearMessage();
-    if (!batch) {
-      itemCodeInput.value = '';
-      qtyInput.value = '';
-      warehouseInput.value = '';
-      machineInput.value = '';
-      operatorInput.value = '';
-      return;
-    }
+    if (batch !== loadedBatch) clearBatchFields();
+    if (!batch) return;
+
+    loadedBatch = '';
+    updateSaveButton();
     batchNoInput.disabled = true;
+    lookupController = new AbortController();
+    const { signal } = lookupController;
     try {
-      const res = await fetch(`/api/method/dana_erp.stock.get_batch_details?batch_no=${encodeURIComponent(batch)}`, { credentials: 'include' });
+      const res = await fetch(`/api/method/dana_erp.stock.get_batch_details?batch_no=${encodeURIComponent(batch)}`, {
+        credentials: 'include',
+        signal,
+      });
+      if (!res.ok) throw new Error(`Batch lookup returned HTTP ${res.status}`);
       const raw = await res.json();
-      batchNoInput.disabled = false;
-      if (!raw || raw.message == null) {
-        showMessage('Invalid response from server', 'error');
+      if (signal.aborted || batchNoInput.value.trim() !== batch) return;
+
+      const outer = raw?.message;
+      if (outer?.status === 'error') {
+        showLookupError(outer.message || 'Batch not found');
         return;
       }
-      const outer = raw.message;
-      if (outer.status === 'error') {
-        showMessage(outer.message || 'Batch not found', 'error');
-        itemCodeInput.value = '';
-        qtyInput.value = '';
-        warehouseInput.value = '';
-        machineInput.value = '';
-        operatorInput.value = '';
+      const msg = outer?.message;
+      const warehousesFromBatch = msg?.warehouses ?? [];
+      if (outer?.status !== 'success' ||
+          typeof msg?.item_code !== 'string' || !msg.item_code.trim() ||
+          (msg.batch_qty != null && !Number.isFinite(msg.batch_qty)) ||
+          (msg.batch_warehouse != null && typeof msg.batch_warehouse !== 'string') ||
+          !Array.isArray(warehousesFromBatch) || warehousesFromBatch.some(row => {
+            const warehouse = row?.warehouse || row?.name;
+            return typeof warehouse !== 'string' || !warehouse.trim() ||
+              (row.available_qty != null && !Number.isFinite(row.available_qty));
+          })) {
+        showLookupError('Invalid response from server');
         return;
       }
-      const msg = outer.message || {};
-      itemCodeInput.value = msg.item_code || '';
-      const warehousesFromBatch = Array.isArray(msg.warehouses) ? msg.warehouses : [];
+      itemCodeInput.value = msg.item_code;
       if (warehousesFromBatch.length > 0) {
         warehouseInput.value = warehousesFromBatch[0].warehouse || warehousesFromBatch[0].name || '';
         qtyInput.value = warehousesFromBatch[0].available_qty != null ? warehousesFromBatch[0].available_qty : (msg.batch_qty != null ? msg.batch_qty : '');
@@ -301,23 +331,28 @@ document.addEventListener('DOMContentLoaded', function () {
       bookInput.value = msg.book_for_salesperson || '';
       physicalLocationInputLabel.value = msg.custom_physical_locations || '';
       commentsInput.value = msg.custom_comments || '';
+      loadedBatch = batch;
     } catch (err) {
-      batchNoInput.disabled = false;
-      console.error(err);
-      showMessage('Error fetching batch details', 'error');
+      if (!signal.aborted && batchNoInput.value.trim() === batch) {
+        console.error(err);
+        showLookupError('Error fetching batch details');
+      }
+    } finally {
+      if (!signal.aborted) {
+        lookupController = undefined;
+        batchNoInput.disabled = false;
+        updateSaveButton();
+      }
     }
   });
 
   form.addEventListener('submit', async function (ev) {
     ev.preventDefault();
+    const batch = batchNoInput.value.trim();
+    if (!batch || batch !== loadedBatch || saving) return;
+
     clearMessage();
     showButtonLoading();
-    const batch = (batchNoInput.value || '').trim();
-    if (!batch) {
-      showMessage('Batch No is required', 'error');
-      hideButtonLoading();
-      return;
-    }
     const payload = {
       batch_no: batch,
       machine: (machineInput.value || '').trim(),
@@ -336,6 +371,7 @@ document.addEventListener('DOMContentLoaded', function () {
         body: formData
       });
       const data = await res.json();
+      if (batchNoInput.value.trim() !== batch) return;
       if (data && ((data.message && data.message.status === 'success') || data.status === 'success' || (data.message && data.message.updated))) {
         showMessage('Batch updated', 'success');
       } else {
@@ -344,7 +380,9 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     } catch (err) {
       console.error(err);
-      showMessage('Error updating batch. Check console.', 'error');
+      if (batchNoInput.value.trim() === batch) {
+        showMessage('Error updating batch. Check console.', 'error');
+      }
     } finally {
       hideButtonLoading();
     }
