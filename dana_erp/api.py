@@ -11,7 +11,7 @@ from datetime import datetime
 from frappe.utils import now
 from frappe.utils import get_link_to_form
 from six.moves import map
-from dana_erp.batch_utils import get_batch_balances
+from dana_erp.batch_utils import get_batch_balances, get_eligible_batches
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_inter_company_purchase_invoice
 from erpnext.manufacturing.doctype.work_order.work_order import make_stock_entry
 from frappe.model.mapper import get_mapped_doc
@@ -116,31 +116,13 @@ def get_item_details(item_code):
 
 @frappe.whitelist()
 def get_valid_batches():
-    valid_batch_list = []
-    all_batches = frappe.get_list("Batch",{"disabled":0,"batch_qty":[">",0]})
-    for batch in all_batches:
-        qty = 0
-        warehouse_values = get_batch_balances(batch_no=batch.name)
-        for warehouse in warehouse_values:
-            qty += warehouse["qty"]
-        if qty > 0:
-            valid_batch_list.append(batch.name)
-    return valid_batch_list
+    return [batch.name for batch in get_eligible_batches()]
+
 
 @frappe.whitelist()
 def get_valid_batches_of_item(item_code=None):
-    valid_batch_list = [{"name":""}]
-    all_batches = frappe.get_list("Batch",{"disabled":0,"batch_qty":[">",0]})
-    for batch in all_batches:
-        qty = 0
-        if item_code and item_code != frappe.get_value("Batch", batch.name, "item"):
-            continue
-        warehouse_values = get_batch_balances(batch_no=batch.name)
-        for warehouse in warehouse_values:
-            qty += warehouse["qty"]
-        if qty > 0:
-            valid_batch_list.append(batch)
-    return valid_batch_list
+    return [{"name": ""}, *get_eligible_batches(item_code)]
+
 
 @frappe.whitelist()
 def create_stock_entry_finish(work_order):

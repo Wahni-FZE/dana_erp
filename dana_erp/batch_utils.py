@@ -1,10 +1,12 @@
 from collections import defaultdict
 
 import frappe
-from frappe.utils import flt
-
 from erpnext.stock.doctype.batch.batch import get_batch_qty
+from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle import (
+    get_batch_qty_for_stock,
+)
 from erpnext.stock.serial_batch_bundle import get_serial_nos_from_bundle
+from frappe.utils import flt
 
 
 def get_batch_balances(*, batch_no=None, item_code=None):
@@ -16,6 +18,59 @@ def get_batch_balances(*, batch_no=None, item_code=None):
         consider_negative_batches=True,
         ignore_reserved_stock=True,
     )
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def search_valid_batches(doctype, txt, searchfield, start, page_len, filters):
+    filters = frappe.parse_json(filters)
+    item_code = filters.get("item_code") if isinstance(filters, dict) else None
+    if doctype != "Batch" or not item_code:
+        return []
+
+    batches = get_eligible_batches(item_code, txt=txt)
+    return [(batch.name,) for batch in batches[start : start + page_len]]
+
+
+def get_eligible_batches(item_code=None, *, txt=None):
+    filters = {"disabled": 0, "batch_qty": (">", 0)}
+    if item_code:
+        if not isinstance(item_code, str):
+            return []
+        filters["item"] = item_code
+
+    query_options = {}
+    if txt is not None:
+        filters["name"] = ("like", f"%{txt}%")
+        query_options["order_by"] = "name asc"
+
+    batches = frappe.get_list("Batch", filters=filters, **query_options)
+    if not batches:
+        return []
+
+    balances = get_batch_qty_for_stock(
+        batch_no=[batch.name for batch in batches],
+        for_stock_levels=True,
+        consider_negative_batches=True,
+        ignore_reserved_stock=True,
+    )
+    if not balances:
+        return []
+
+    warehouses = set(
+        frappe.get_list(
+            "Warehouse",
+            filters={"name": ("in", {row.warehouse for row in balances})},
+            pluck="name",
+            limit=0,
+        )
+    )
+    quantities = defaultdict(int)
+    for row in balances:
+        if row.warehouse in warehouses:
+            quantities[row.batch_no] += row.qty
+
+    return [batch for batch in batches if quantities[batch.name] > 0]
 
 
 def get_row_batch_quantities(row):
