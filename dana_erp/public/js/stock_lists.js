@@ -28,21 +28,23 @@ document.addEventListener('DOMContentLoaded', () => {
     async function loadPage(start = 0) {
       const request = ++revision;
       showLoading();
-      const filters = entryType ? { stock_entry_type: entryType } : {};
       const term = search.value.trim();
-      if (term) filters.name = ['like', `%${term}%`];
-
-      const query = new URLSearchParams({
-        doctype: entryType ? 'Stock Entry' : 'Batch',
-        fields: JSON.stringify(entryType ? ['name', 'posting_date', 'docstatus'] : ['name', 'item']),
-        filters: JSON.stringify(filters),
-        order_by: entryType ? 'posting_date desc, name desc' : 'modified desc, name desc',
+      const method = entryType ? 'dana_erp.stock.get_stock_entry_list' : 'frappe.client.get_list';
+      const query = new URLSearchParams(entryType ? {
+        entry_type: entryType,
+        search: term,
+        start,
+      } : {
+        doctype: 'Batch',
+        fields: JSON.stringify(['name', 'item']),
+        filters: JSON.stringify(term ? { name: ['like', `%${term}%`] } : {}),
+        order_by: 'modified desc, name desc',
         limit_start: start,
         limit_page_length: pageSize + 1,
       });
 
       try {
-        const response = await fetch(`/api/method/frappe.client.get_list?${query}`, {
+        const response = await fetch(`/api/method/${method}?${query}`, {
           credentials: 'same-origin',
           cache: 'no-store',
         });

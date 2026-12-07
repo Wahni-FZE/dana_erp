@@ -53,6 +53,27 @@ def _set_doc_value_if_field_exists(doc, candidates, value):
     return None
 
 
+@frappe.whitelist(methods=["GET"])
+def get_stock_entry_list(entry_type: str, search: str = "", start: int = 0):
+    if entry_type not in ("Material Receipt", "Material Issue"):
+        frappe.throw(_("Select Material Receipt or Material Issue."))
+
+    filters = {"stock_entry_type": entry_type}
+    if search:
+        filters["name"] = ["like", f"%{search}%"]
+
+    # Portal operators with v3 can post these movements without Stock Entry Read.
+    return frappe.get_list(
+        "Stock Entry",
+        fields=["name", "posting_date", "docstatus"],
+        filters=filters,
+        order_by="posting_date desc, name desc",
+        offset=max(0, start),
+        limit=21,
+        ignore_permissions="v3" in frappe.get_roles(),
+    )
+
+
 @frappe.whitelist(allow_guest=False)
 def get_batch_details(batch_no, include_receipt_destinations=0):
     """

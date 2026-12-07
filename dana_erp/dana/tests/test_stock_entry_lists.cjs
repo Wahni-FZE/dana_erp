@@ -104,35 +104,58 @@ const tick = () => new Promise(setImmediate);
 const click = element => element.dispatchEvent(new Event('click'));
 const cells = view => view.body.children.map(row => row.children.map(cell => cell.textContent));
 
-function expectQuery(request, doctype, filters, start = 0) {
+const stockListMethod = '/api/method/dana_erp.stock.get_stock_entry_list';
+
+function expectQuery(request, entryType, term = '', start = 0) {
   assert.ok(request, 'The tab should request records from Frappe');
-  assert.equal(request.method, '/api/method/frappe.client.get_list');
   assert.equal(request.credentials, 'same-origin');
-  assert.equal(request.args.doctype, doctype);
+  if (entryType) {
+    assert.equal(request.method, stockListMethod);
+    assert.deepEqual(request.args, { entry_type: entryType, search: term, start: String(start) });
+    return;
+  }
+
+  const filters = term ? { name: ['like', `%${term}%`] } : {};
+  assert.equal(request.method, '/api/method/frappe.client.get_list');
+  assert.equal(request.args.doctype, 'Batch');
   assert.deepEqual(JSON.parse(request.args.filters), filters);
-  assert.deepEqual(JSON.parse(request.args.fields),
-    doctype === 'Batch' ? ['name', 'item'] : ['name', 'posting_date', 'docstatus']);
-  assert.equal(request.args.order_by, doctype === 'Batch' ? 'modified desc, name desc' : 'posting_date desc, name desc');
+  assert.deepEqual(JSON.parse(request.args.fields), ['name', 'item']);
+  assert.equal(request.args.order_by, 'modified desc, name desc');
   assert.equal(Number(request.args.limit_start), start);
   assert.equal(Number(request.args.limit_page_length), 21);
 }
+
+test('a v3 account can see a known row in both Stock Entry tabs', async () => {
+  const portal = openPortal();
+
+  for (const [index, name] of ['REC-0042', 'ISS-0042'].entries()) {
+    const view = portal.views[index];
+    if (index) click(view.button);
+    const request = portal.requests.at(-1);
+    const allowed = request.method === stockListMethod;
+    request.respond(allowed ? [{ name, posting_date: '2026-12-01', docstatus: 1 }] : null, allowed);
+    await tick();
+
+    assert.deepEqual(cells(view), [[name, '2026-12-01', 'Submitted']], view.notice.textContent);
+  }
+});
 
 test('each tab opens its own list, searches by record number, and restores it when cleared', async () => {
   const portal = openPortal();
   assert.equal(portal.requests.length, 1, 'Opening the portal should load Material Receipt');
   const fixtures = [
-    ['Stock Entry', { stock_entry_type: 'Material Receipt' },
+    ['Material Receipt',
       { name: 'REC-0042', posting_date: '2026-12-01', docstatus: 0 }, ['REC-0042', '2026-12-01', 'Draft']],
-    ['Stock Entry', { stock_entry_type: 'Material Issue' },
+    ['Material Issue',
       { name: 'ISS-0042', posting_date: '2026-12-02', docstatus: 1 }, ['ISS-0042', '2026-12-02', 'Submitted']],
-    ['Batch', {}, { name: 'BATCH-0042', item: 'ITEM-1' }, ['BATCH-0042', 'ITEM-1']],
+    ['', { name: 'BATCH-0042', item: 'ITEM-1' }, ['BATCH-0042', 'ITEM-1']],
   ];
 
-  for (const [index, [doctype, filters, row, rendered]] of fixtures.entries()) {
+  for (const [index, [entryType, row, rendered]] of fixtures.entries()) {
     const view = portal.views[index];
     if (index) click(view.button);
     const opening = portal.requests.at(-1);
-    expectQuery(opening, doctype, filters);
+    expectQuery(opening, entryType);
     opening.respond([row]);
     await tick();
     assert.deepEqual(cells(view), [rendered]);
@@ -141,7 +164,7 @@ test('each tab opens its own list, searches by record number, and restores it wh
     portal.type(view, ' 0042 ');
     portal.finishTyping();
     const search = portal.requests.at(-1);
-    expectQuery(search, doctype, { ...filters, name: ['like', '%0042%'] });
+    expectQuery(search, entryType, '0042');
     search.respond([row]);
     await tick();
     assert.deepEqual(cells(view), [rendered]);
@@ -149,7 +172,7 @@ test('each tab opens its own list, searches by record number, and restores it wh
     portal.type(view, '');
     portal.finishTyping();
     const cleared = portal.requests.at(-1);
-    expectQuery(cleared, doctype, filters);
+    expectQuery(cleared, entryType);
     cleared.respond([row]);
     await tick();
     assert.deepEqual(cells(view), [rendered]);
@@ -195,7 +218,7 @@ test('a new search hides stale rows and ignores slow responses, including during
   click(receipt.button);
   const retry = portal.requests.at(-1);
   assert.notEqual(retry, failedRequest);
-  expectQuery(retry, 'Stock Entry', { stock_entry_type: 'Material Receipt', name: ['like', '%denied%'] });
+  expectQuery(retry, 'Material Receipt', 'denied');
   retry.respond([{ name: 'REC-denied', posting_date: '2026-12-02', docstatus: 0 }]);
   await tick();
   assert.deepEqual(cells(receipt), [['REC-denied', '2026-12-02', 'Draft']]);
@@ -207,9 +230,8 @@ test('paging keeps the search filters and renders only the requested page', asyn
   click(batch.button);
   portal.type(batch, 'LOT');
   portal.finishTyping();
-  const filters = { name: ['like', '%LOT%'] };
   const first = portal.requests.at(-1);
-  expectQuery(first, 'Batch', filters);
+  expectQuery(first, '', 'LOT');
   first.respond(Array.from({ length: 21 }, (_, index) => ({ name: `LOT-${index}`, item: 'ITEM' })));
   await tick();
   assert.equal(cells(batch).length, 20);
@@ -218,12 +240,12 @@ test('paging keeps the search filters and renders only the requested page', asyn
 
   click(batch.next);
   const next = portal.requests.at(-1);
-  expectQuery(next, 'Batch', filters, 20);
+  expectQuery(next, '', 'LOT', 20);
   next.respond([{ name: 'LOT-20', item: 'ITEM' }]);
   await tick();
   assert.deepEqual(cells(batch), [['LOT-20', 'ITEM']]);
   assert.equal(batch.next.disabled, true);
 
   click(batch.previous);
-  expectQuery(portal.requests.at(-1), 'Batch', filters);
+  expectQuery(portal.requests.at(-1), '', 'LOT');
 });
