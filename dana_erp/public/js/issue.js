@@ -1,4 +1,7 @@
-if (!frappe.boot.dana_retained_client_scripts?.includes("Issue-Form")) {
+if (
+	!frappe.flags.dana_issue_form_registered &&
+	!frappe.boot.dana_retained_client_scripts?.includes("Issue-Form")
+) {
 	frappe.ui.form.on("Issue", {
 		refresh(frm) {
 			if (frm.doctype_layout) return;
@@ -36,4 +39,5 @@ if (!frappe.boot.dana_retained_client_scripts?.includes("Issue-Form")) {
 			});
 		},
 	});
+	frappe.flags.dana_issue_form_registered = true;
 }

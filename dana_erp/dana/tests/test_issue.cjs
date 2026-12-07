@@ -12,22 +12,15 @@ const script = fs.existsSync(scriptPath)
 
 function loadIssueForm({ siteScript, doctypeLayout } = {}) {
 	const handlers = [];
-	const actions = [];
 	const inserts = [];
 	const calls = [];
 	const messages = [];
 	let dialog;
-	const frm = {
-		doc: { name: "ISS-0001" },
-		doctype_layout: doctypeLayout,
-		add_custom_button(label, callback) {
-			actions.push({ label, callback });
-		},
-	};
 	const context = vm.createContext({
 		__: (string) => string,
 		frappe: {
 			boot: { dana_retained_client_scripts: siteScript ? ["Issue-Form"] : [] },
+			flags: {},
 			ui: {
 				form: {
 					on(doctype, events) {
@@ -63,18 +56,30 @@ function loadIssueForm({ siteScript, doctypeLayout } = {}) {
 		},
 	});
 
-	vm.runInContext(script, context);
-	if (siteScript === "enabled" && !doctypeLayout) {
-		vm.runInContext(`frappe.ui.form.on("Issue", {
-			refresh(frm) {
-				frm.add_custom_button("Site template action", () => {});
+	function openForm(layout) {
+		const actions = [];
+		const frm = {
+			doc: { name: "ISS-0001" },
+			doctype_layout: layout,
+			add_custom_button(label, callback) {
+				actions.push({ label, callback });
 			},
-		});`, context);
+		};
+		vm.runInContext(script, context);
+		if (siteScript === "enabled" && !layout) {
+			vm.runInContext(`frappe.ui.form.on("Issue", {
+				refresh(frm) {
+					frm.add_custom_button("Site template action", () => {});
+				},
+			});`, context);
+		}
+		for (const refresh of handlers) refresh(frm);
+		return actions;
 	}
-	for (const refresh of handlers) refresh(frm);
 
+	const actions = openForm(doctypeLayout);
 	return {
-		handlers, actions, inserts, calls, messages,
+		handlers, actions, inserts, calls, messages, openForm,
 		async submit(values) {
 			assert.equal(actions.length, 1);
 			assert.equal(actions[0].label, "Create Tasks from Template");
@@ -124,4 +129,13 @@ test("a disabled site script leaves the Issue action disabled", () => {
 test("an Issue using a custom DocType Layout does not get the default action", () => {
 	const { actions } = loadIssueForm({ doctypeLayout: {} });
 	assert.deepEqual(actions, []);
+});
+
+test("opening a custom layout before the standard Issue registers one handler in Desk", () => {
+	const form = loadIssueForm({ doctypeLayout: {} });
+	assert.deepEqual(form.actions, []);
+
+	const standardActions = form.openForm();
+	assert.equal(form.handlers.length, 1);
+	assert.deepEqual(standardActions.map(({ label }) => label), ["Create Tasks from Template"]);
 });
