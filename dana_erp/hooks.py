@@ -231,7 +231,10 @@ jinja = {
 }
 
 required_apps = ["erpnext", "hrms"]
-app_include_js = "/assets/dana_erp/js/navbar_link.js"
+app_include_js = [
+    "/assets/dana_erp/js/navbar_link.js",
+    "/assets/dana_erp/js/finished_goods_stock.js",
+]
 on_login = "dana_erp.login_redirect.on_login"
 role_home_page = {"v3": "stock_entry"}
 
