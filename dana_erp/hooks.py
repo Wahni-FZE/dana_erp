@@ -95,6 +95,12 @@ after_sync = "dana_erp.install.install_client_scripts"
 # }
 
 doc_events = {
+        ("Sales Invoice", "Purchase Invoice", "Stock Entry"): {
+                "validate": "dana_erp.sales_invoice.guard_review_draft",
+                "before_submit": "dana_erp.sales_invoice.guard_review_draft",
+                "on_trash": "dana_erp.sales_invoice.guard_review_draft",
+                "before_discard": "dana_erp.sales_invoice.guard_review_draft",
+        },
         "Sales Invoice": {
                 "before_validate": "dana_erp.sales_invoice.prepare_batches",
                 "validate": "dana_erp.sales_invoice.set_tax_in_words",

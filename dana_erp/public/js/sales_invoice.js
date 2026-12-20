@@ -14,12 +14,32 @@ if (
 			});
 	}
 
-	function hasPostedBatch(row) {
+	function batchState(row) {
 		try {
-			return JSON.parse(row.repack_info || "null")?.dana_batch === "posted";
+			return JSON.parse(row.repack_info || "null") || {};
 		} catch {
 			// Legacy rows can contain free text. Only recognize the new receipt format.
-			return false;
+			return {};
+		}
+	}
+
+	function hasPostedBatch(row) {
+		return ["posted", "review"].includes(batchState(row).dana_batch);
+	}
+
+	function showPendingTransfers(frm) {
+		const messages = [];
+		for (const row of frm.doc.items) {
+			const state = batchState(row);
+			if (state.dana_batch !== "review") continue;
+			const links = ["Sales Invoice", "Purchase Invoice", "Stock Entry"]
+				.filter((type) => state.links?.[type])
+				.map((type) => __(type) + " " + frappe.utils.get_form_link(type, state.links[type], true));
+			messages.push(__("Row {0}", [row.idx]) + " — " + links.join(" · "));
+		}
+		if (messages.length) {
+			messages.unshift(__("Review and save the linked drafts, then approve this invoice to submit them together."));
+			frm.set_intro(messages.join("<br>"), "orange");
 		}
 	}
 
@@ -35,6 +55,9 @@ if (
 			setPlaceOfSupply(frm);
 		},
 		refresh(frm) {
+			if (!frm.doctype_layout && frm.doc.docstatus === 0 && !frm.doc.__islocal) {
+				showPendingTransfers(frm);
+			}
 			if (frm.doctype_layout || !frm.doc.amended_from || !frm.is_new()) return;
 			// Frappe copies even no_copy fields on amendment. Never reuse a cancelled batch.
 			const affected = frm.doc.items.filter(hasPostedBatch);
@@ -112,7 +135,7 @@ if (
 					fieldtype: "Data",
 					fieldname: "search",
 					label: __("Search Batch No"),
-					description: __("Saving the draft posts any required repacks and inter-company invoices. Removing a posted row and saving reverses those documents."),
+					description: __("Saving posts repacks and internal invoices. If totals differ, the linked documents stay in draft for review. Removing a row and saving reverses its linked documents."),
 					change() {
 						const query = (dialog.get_value("search") || "").toLowerCase();
 						const table = dialog.get_field("batches");
