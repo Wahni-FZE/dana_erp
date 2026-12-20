@@ -102,6 +102,8 @@ function form({ status = 0, layout = false, retained = false } = {}) {
 
 test("selecting several batches preserves order references, pricing and the receiving company", () => {
 	const page = form();
+	// The user changed the receiving warehouse to DEST after an earlier selection.
+	page.frm.doc.items[0].o_warehouse = "OLD-DEST";
 	page.trigger("select_batch", "ROW");
 	const request = page.calls[0];
 	assert.equal(request.method, "dana_erp.sales_invoice.get_batch_no_and_qty");

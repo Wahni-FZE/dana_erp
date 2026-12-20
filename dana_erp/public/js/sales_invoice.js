@@ -80,7 +80,7 @@ if (
 		if (!selected.length) {
 			frappe.throw(__("Please select at least one batch."));
 		}
-		const destination = row.o_warehouse || row.warehouse || frm.doc.set_warehouse;
+		const destination = row.warehouse || frm.doc.set_warehouse;
 		for (const batch of selected) {
 			const transfer = batch.company !== frm.doc.company;
 			if (transfer && !destination) {
