@@ -100,6 +100,7 @@ doc_events = {
                 "before_submit": "dana_erp.sales_invoice.guard_review_draft",
                 "on_trash": "dana_erp.sales_invoice.guard_review_draft",
                 "before_discard": "dana_erp.sales_invoice.guard_review_draft",
+                "before_cancel": "dana_erp.sales_invoice.guard_linked_cancellation",
         },
         "Sales Invoice": {
                 "before_validate": "dana_erp.sales_invoice.prepare_batches",

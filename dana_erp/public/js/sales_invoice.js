@@ -35,7 +35,8 @@ if (
 			const links = ["Sales Invoice", "Purchase Invoice", "Stock Entry"]
 				.filter((type) => state.links?.[type])
 				.map((type) => __(type) + " " + frappe.utils.get_form_link(type, state.links[type], true));
-			messages.push(__("Row {0}", [row.idx]) + " — " + links.join(" · "));
+			const reminder = state.review_price ? __("Check the agreed transfer price on both invoices.") : "";
+			messages.push([__("Row {0}", [row.idx]), reminder, ...links].filter(Boolean).join(" · "));
 		}
 		if (messages.length) {
 			messages.unshift(__("Review and save the linked drafts, then approve this invoice to submit them together."));
@@ -135,7 +136,7 @@ if (
 					fieldtype: "Data",
 					fieldname: "search",
 					label: __("Search Batch No"),
-					description: __("Saving posts repacks and internal invoices. If totals differ, the linked documents stay in draft for review. Removing a row and saving reverses its linked documents."),
+					description: __("Saving posts repacks and internal invoices. If the transfer price or totals need review, the linked documents stay in draft. Removing a row and saving reverses its linked documents."),
 					change() {
 						const query = (dialog.get_value("search") || "").toLowerCase();
 						const table = dialog.get_field("batches");

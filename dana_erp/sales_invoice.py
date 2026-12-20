@@ -15,11 +15,12 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import (
     validate_inter_company_transaction,
 )
 from erpnext.stock.doctype.batch.batch import get_batch_qty
-from erpnext.stock.get_item_details import get_conversion_factor
+from erpnext.stock.get_item_details import get_batch_qty_taken_by_rows, get_conversion_factor, get_row_stock_qty
+from erpnext.stock.utils import get_incoming_rate
 
 
 def set_tax_in_words(doc, method=None):
-    doc.total_tax_in_words = money_in_words(doc.total_taxes_and_charges)
+    doc.total_tax_in_words = money_in_words(doc.total_taxes_and_charges, doc.currency)
 
 
 def _matching_items(item_code, source=None):
@@ -151,17 +152,22 @@ def _same_vat_group(seller, buyer):
     )
 
 
+def _is_group_vat(tax, company):
+    account = frappe.get_cached_doc("Account", tax.account_head)
+    return (
+        account.company == company and account.account_type == "Tax"
+        and account.account_name in ("VAT 5%", "VAT Zero", "VAT Exempted")
+        and tax.charge_type == "On Net Total"
+        and tax.get("category") in (None, "", "Total")
+        and tax.get("add_deduct_tax") != "Deduct"
+        and not tax.included_in_print_rate
+    )
+
+
 def _exclude_group_vat(invoice):
-    # The inter-company mapper and party defaults can each populate a VAT template.
-    # Stop for unexpected charges instead of dropping freight or valuation adjustments.
-    for tax in invoice.taxes:
-        if (
-            tax.charge_type != "On Net Total"
-            or frappe.get_cached_value("Account", tax.account_head, "account_type") != "Tax"
-            or tax.get("category") not in (None, "", "Total")
-            or tax.get("add_deduct_tax") == "Deduct"
-        ):
-            frappe.throw(_("Review the charges on the internal invoice for {0}.").format(invoice.company))
+    # A mixed template can contain dependent charges. Preserve it intact for review.
+    if any(not _is_group_vat(tax, invoice.company) for tax in invoice.taxes):
+        return
     invoice.set("taxes", [])
     invoice.taxes_and_charges = None
     invoice.dont_update_if_missing.append("taxes_and_charges")
@@ -169,6 +175,8 @@ def _exclude_group_vat(invoice):
 
 
 def _matching_totals(sale, purchase):
+    if sale.net_total <= 0 or purchase.net_total <= 0:
+        return False
     same_group = _same_vat_group(
         frappe.get_cached_doc("Company", sale.company), frappe.get_cached_doc("Company", purchase.company)
     )
@@ -190,8 +198,14 @@ def _link(doc):
     return f'<a href="{escape(path)}">{escape(doc.name)}</a>'
 
 
-def _review_message(doc, sale, purchase, entry=None):
-    lines = [_("The internal invoices differ in amount, currency or tax treatment. No documents for this row were submitted.")]
+def _review_message(doc, sale, purchase, entry=None, review_price=False):
+    lines = [_("Review the internal amounts, currency and charges. No documents for this row were submitted.")]
+    if review_price:
+        item = sale.items[0]
+        lines.append(_("The item valuation is missing or differs from stock cost. Check the agreed transfer "
+                       "price on both drafts before approval. Proposed rate: {0} {1} per {2}.").format(
+            escape(sale.currency), flt(item.rate, item.precision("rate")), escape(item.uom)
+        ))
     for invoice in (sale, purchase):
         lines.append(_("{0} {1} — Net {2}, taxes {3}, total {4}").format(
             _(invoice.doctype), _link(invoice),
@@ -205,9 +219,49 @@ def _review_message(doc, sale, purchase, entry=None):
     return "<br>".join(lines)
 
 
-def _post_transfer(doc, sale, purchase, entry):
-    if not _matching_totals(sale, purchase):
-        message = _review_message(doc, sale, purchase, entry)
+def _transfer_rate(item_code, batch_no, warehouse, company, qty, posting, entry):
+    if entry:
+        # The new batch has no ledger yet. ERPNext has costed the finished row on insert.
+        rate = next(line.valuation_rate for line in entry.items if line.is_finished_item)
+    else:
+        rate = get_incoming_rate({
+            "item_code": item_code, "batch_no": batch_no, "warehouse": warehouse,
+            "company": company, "qty": -qty, "voucher_type": "Sales Invoice", **posting,
+        }, fallbacks=False)
+    if flt(rate) <= 0:
+        frappe.throw(_("No positive stock valuation is available for batch {0} in {1}.").format(batch_no, warehouse))
+    return rate
+
+
+def _check_posted_cost(sale, review_price):
+    # A reviewed commercial price can differ from inventory cost.
+    item = sale.items[0]
+    movement = frappe.db.get_value("Stock Ledger Entry", {
+        "voucher_type": sale.doctype, "voucher_no": sale.name, "voucher_detail_no": item.name,
+        "warehouse": item.warehouse, "is_cancelled": 0,
+    }, ["actual_qty", "stock_value_difference"], as_dict=True)
+    if not movement or flt(movement.actual_qty) != -flt(item.stock_qty):
+        frappe.throw(_("Check the outgoing stock quantity for {0}.").format(_link(sale)))
+    cost = -flt(movement.stock_value_difference)
+    # Unit prices and extended amounts are rounded independently by ERPNext.
+    tolerance = (item.stock_qty * 10 ** -item.precision("rate") + 10 ** -sale.precision("base_net_total")) / 2
+    if cost <= 0 or (not review_price and abs(sale.base_net_total - cost) > tolerance + 1e-9):
+        frappe.throw(_("Stock cost for {0} is now {1}. Review the transfer price before continuing.").format(
+            item.batch_no, fmt_money(cost, currency=sale.currency)
+        ))
+
+
+def _check_receipt(purchase):
+    item = purchase.items[0]
+    if (flt(item.received_qty) != flt(item.qty) or flt(item.rejected_qty)
+            or item.rejected_serial_and_batch_bundle):
+        frappe.throw(_("Receive exactly the transferred quantity without rejections on {0}.").format(_link(purchase)))
+
+
+def _post_transfer(doc, sale, purchase, entry, *, review_price, reviewed=False):
+    _check_receipt(purchase)
+    if (review_price and not reviewed) or not _matching_totals(sale, purchase):
+        message = _review_message(doc, sale, purchase, entry, review_price)
         if doc.docstatus == 1:
             frappe.throw(message, title=_("Review internal invoices"))
         frappe.msgprint(message, title=_("Review internal invoices"), indicator="orange")
@@ -217,6 +271,10 @@ def _post_transfer(doc, sale, purchase, entry):
             frappe.flags.dana_submitting_draft = (linked.doctype, linked.name)
             try:
                 linked.submit()
+                if linked is sale:
+                    _check_posted_cost(sale, review_price)
+                elif linked is purchase:
+                    _check_receipt(purchase)
             finally:
                 frappe.flags.pop("dana_submitting_draft", None)
     if not _matching_totals(sale, purchase):
@@ -224,7 +282,7 @@ def _post_transfer(doc, sale, purchase, entry):
     return True
 
 
-def _transfer(doc, row, warehouse, company, qty, posting):
+def _transfer(doc, row, warehouse, company, qty, posting, entry):
     customers = frappe.get_list(
         "Customer", filters={"represents_company": doc.company, "disabled": 0, "is_internal_customer": 1},
         pluck="name", limit=2,
@@ -241,11 +299,14 @@ def _transfer(doc, row, warehouse, company, qty, posting):
         "represents_company": doc.company, "currency": seller.default_currency,
         "selling_price_list": frappe.db.get_single_value("Selling Settings", "selling_price_list"),
         "due_date": posting["posting_date"], "set_warehouse": warehouse, "update_stock": 1,
+        "ignore_pricing_rule": 1,
         "ic_target_warehouse": row.warehouse, "ref_unique_id": doc.self_unique_id, **posting,
     })
+    cost = _transfer_rate(item.name, row.batch_no, warehouse, company, qty, posting, entry)
     sale.append("items", {
         "item_code": item.name, "qty": qty, "uom": item.stock_uom, "conversion_factor": 1,
-        "rate": item.valuation_rate, "warehouse": warehouse, "cost_center": seller.cost_center,
+        "rate": cost,
+        "warehouse": warehouse, "cost_center": seller.cost_center,
         "batch_no": row.batch_no, "use_serial_batch_fields": 1,
     })
     sale.set_missing_values()
@@ -275,7 +336,9 @@ def _transfer(doc, row, warehouse, company, qty, posting):
     if same_group:
         _exclude_group_vat(purchase)
     purchase.insert()
-    return sale, purchase
+    precision = sale.items[0].precision("rate")
+    review_price = not item.valuation_rate or flt(item.valuation_rate, precision) != flt(cost, precision)
+    return sale, purchase, review_price
 
 
 def _apply_selection(doc, row, selection, remaining):
@@ -311,13 +374,15 @@ def _apply_selection(doc, row, selection, remaining):
             batch_no=batch.name, warehouse=warehouse, item_code=batch.item,
             posting_date=posting["posting_date"], posting_time=posting["posting_time"],
         )
-        already_used = sum(
-            flt(other.qty) * flt(other.conversion_factor)
-            for other in doc.items
-            if (other.batch_no, other.warehouse) == key
-            and _state(other).get("dana_batch") != "select"
+        taken = get_batch_qty_taken_by_rows(doc, batch.item, warehouse)
+        already_used = sum(amount for name, amount in taken if name == batch.name)
+        # The helper includes pending direct batch rows. Debit those exactly once below.
+        pending = sum(
+            get_row_stock_qty(other, batch.item) for other in doc.items
+            if other.batch_no == batch.name and other.warehouse in (None, "", warehouse)
+            and _state(other).get("dana_batch") == "select"
         )
-        remaining[key] = flt(available) - already_used
+        remaining[key] = flt(available) - already_used + pending
     remaining[key] = flt(remaining[key] - qty, row.precision("stock_qty"))
     if remaining[key] < 0:
         frappe.throw(_("Insufficient available stock in the selected batch on row {0}.").format(row.idx))
@@ -341,18 +406,19 @@ def _apply_selection(doc, row, selection, remaining):
         doc.self_unique_id = str(uuid4())
     links = {}
     status = "posted"
+    review_price = False
     entry = None
     if repack:
         entry = _repack(doc, row, batch, warehouse, source_company, qty, posting)
         links[entry.doctype] = entry.name
     if transfer:
-        sale, purchase = _transfer(doc, row, warehouse, source_company, qty, posting)
+        sale, purchase, review_price = _transfer(doc, row, warehouse, source_company, qty, posting, entry)
         links.update({sale.doctype: sale.name, purchase.doctype: purchase.name})
-        if not _post_transfer(doc, sale, purchase, entry):
+        if not _post_transfer(doc, sale, purchase, entry, review_price=review_price):
             status = "review"
     elif entry:
         entry.submit()
-    row.repack_info = json.dumps({"dana_batch": status, "links": links})
+    row.repack_info = json.dumps({"dana_batch": status, "links": links, "review_price": review_price})
 
 
 def _state(row):
@@ -380,36 +446,56 @@ def _linked_documents(doc, row):
             yield linked
 
 
-def guard_review_draft(doc, method):
-    if (doc.doctype, doc.name) in (frappe.flags.dana_submitting_draft, frappe.flags.dana_removing_draft):
-        return
+def _owning_invoice(doc, status):
     original = doc.get_doc_before_save() or doc
     if not original.ref_unique_id or doc.is_new():
         return
     parents = frappe.get_all("Sales Invoice", filters={
-        "self_unique_id": original.ref_unique_id, "docstatus": 0,
+        "self_unique_id": original.ref_unique_id, "docstatus": ("in", [0, 1]),
     }, pluck="name")
     for parent in parents:
         invoice = frappe.get_doc("Sales Invoice", parent)
         for row in invoice.items:
             state = _state(row)
-            if state.get("dana_batch") != "review" or state["links"].get(doc.doctype) != doc.name:
-                continue
-            # Permit correcting financial details without redirecting the stock transfer.
-            fixed = ("ref_unique_id", "company", "customer", "supplier", "inter_company_invoice_reference",
-                     "update_stock", "is_return", "ic_target_warehouse")
-            stock = ("item_code", "warehouse", "batch_no", "qty", "uom", "conversion_factor",
-                     "sales_invoice_item", "serial_and_batch_bundle")
-            if (
-                method != "validate" or doc.doctype == "Stock Entry" or len(doc.items) != 1
-                or any(doc.get(key) != original.get(key) for key in fixed)
-                or any(doc.items[0].get(key) != original.items[0].get(key) for key in stock)
-            ):
-                frappe.throw(_("Manage this draft through customer invoice {0}.").format(_link(invoice)))
+            if state.get("dana_batch") == status and state["links"].get(doc.doctype) == doc.name:
+                return invoice
+
+
+def guard_linked_cancellation(doc, method=None):
+    if frappe.flags.dana_cancelling_link == (doc.doctype, doc.name):
+        return
+    if invoice := _owning_invoice(doc, "posted"):
+        frappe.throw(_("Reverse this transaction through customer invoice {0}.").format(_link(invoice)))
+
+
+def guard_review_draft(doc, method):
+    if (doc.doctype, doc.name) in (frappe.flags.dana_submitting_draft, frappe.flags.dana_removing_draft):
+        return
+    invoice = _owning_invoice(doc, "review")
+    if not invoice:
+        return
+    original = doc.get_doc_before_save() or doc
+    # Permit correcting financial details without redirecting the stock transfer.
+    fixed = ("ref_unique_id", "company", "customer", "supplier", "inter_company_invoice_reference",
+             "update_stock", "is_return", "ic_target_warehouse", "set_posting_time")
+    stock = ("item_code", "warehouse", "batch_no", "qty", "uom", "conversion_factor",
+             "sales_invoice_item", "serial_and_batch_bundle", "received_qty", "rejected_qty",
+             "rejected_warehouse", "rejected_serial_and_batch_bundle")
+    if (
+        method != "validate" or doc.doctype == "Stock Entry" or len(doc.items) != 1
+        or any(doc.get(key) != original.get(key) for key in fixed)
+        or getdate(doc.posting_date) != getdate(original.posting_date)
+        or get_time(doc.posting_time) != get_time(original.posting_time)
+        or any(doc.items[0].get(key) != original.items[0].get(key) for key in stock)
+    ):
+        frappe.throw(_("Manage this draft through customer invoice {0}.").format(_link(invoice)))
+    if doc.doctype == "Purchase Invoice":
+        _check_receipt(doc)
 
 
 def _review_transfer(doc, row, linked):
     sale, purchase = linked["Sales Invoice"], linked["Purchase Invoice"]
+    review_price = _state(row).get("review_price", False)
     entry = linked.get("Stock Entry")
     for invoice in (sale, purchase):
         invoice.check_permission("read")
@@ -423,10 +509,10 @@ def _review_transfer(doc, row, linked):
             or not sale.is_internal_customer or not purchase.is_internal_supplier):
         frappe.throw(_("Review the companies and references on {0} and {1}.").format(_link(sale), _link(purchase)))
     if doc.docstatus == 1:
-        _post_transfer(doc, sale, purchase, entry)
+        _post_transfer(doc, sale, purchase, entry, review_price=review_price, reviewed=True)
         row.repack_info = json.dumps({"dana_batch": "posted", "links": _state(row)["links"]})
-    elif not _matching_totals(sale, purchase):
-        frappe.msgprint(_review_message(doc, sale, purchase, entry),
+    elif review_price or not _matching_totals(sale, purchase):
+        frappe.msgprint(_review_message(doc, sale, purchase, entry, review_price),
                         title=_("Review internal invoices"), indicator="orange")
 
 
@@ -439,7 +525,11 @@ def _reverse_row(doc, row):
             finally:
                 frappe.flags.pop("dana_removing_draft", None)
         else:
-            linked.cancel()
+            frappe.flags.dana_cancelling_link = (linked.doctype, linked.name)
+            try:
+                linked.cancel()
+            finally:
+                frappe.flags.pop("dana_cancelling_link", None)
 
 
 def prepare_batches(doc, method=None):
