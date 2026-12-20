@@ -137,6 +137,51 @@ def _repack(doc, row, source, warehouse, company, qty, posting):
     return entry.name
 
 
+def _same_vat_group(seller, buyer):
+    # Dana stores the UAE group's registration number on each member company.
+    trn = (seller.tax_id or "").strip()
+    return (
+        seller.country == buyer.country == "United Arab Emirates"
+        and len(trn) == 15 and trn.isascii() and trn.isdigit() and trn.startswith("1")
+        and trn == (buyer.tax_id or "").strip()
+    )
+
+
+def _exclude_group_vat(invoice):
+    # The inter-company mapper and party defaults can each populate a VAT template.
+    # Stop for unexpected charges instead of dropping freight or valuation adjustments.
+    for tax in invoice.taxes:
+        if (
+            tax.charge_type != "On Net Total"
+            or frappe.get_cached_value("Account", tax.account_head, "account_type") != "Tax"
+            or tax.get("category") not in (None, "", "Total")
+            or tax.get("add_deduct_tax") == "Deduct"
+        ):
+            frappe.throw(_("Review the charges on the internal invoice for {0}.").format(invoice.company))
+    invoice.set("taxes", [])
+    invoice.taxes_and_charges = None
+    invoice.dont_update_if_missing.append("taxes_and_charges")
+    invoice.flags.dont_auto_add_taxes = True
+
+
+def _check_invoice_totals(sale, purchase, same_group):
+    if same_group and any(doc.taxes or doc.total_taxes_and_charges for doc in (sale, purchase)):
+        frappe.throw(_("Unexpected taxes or charges on a transfer within the same VAT group."))
+
+    amounts = ("net_total", "total_taxes_and_charges", "grand_total")
+    totals_differ = any(
+        flt(sale.get(field), sale.precision(field)) != flt(purchase.get(field), purchase.precision(field))
+        for field in amounts
+    )
+    sale_total = sale.rounded_total or sale.grand_total
+    purchase_total = purchase.rounded_total or purchase.grand_total
+    if sale.currency != purchase.currency or totals_differ or sale_total != purchase_total:
+        frappe.throw(
+            _("The internal invoices must have the same currency, net amount, taxes and total. "
+              "Check the tax rules for {0} and {1}.").format(sale.company, purchase.company)
+        )
+
+
 def _transfer(doc, row, warehouse, company, qty, posting):
     customers = frappe.get_list(
         "Customer", filters={"represents_company": doc.company, "disabled": 0, "is_internal_customer": 1},
@@ -147,6 +192,7 @@ def _transfer(doc, row, warehouse, company, qty, posting):
 
     item = frappe.get_cached_doc("Item", row.item_code)
     seller = frappe.get_cached_doc("Company", company)
+    same_group = _same_vat_group(seller, frappe.get_cached_doc("Company", doc.company))
     sale = frappe.new_doc("Sales Invoice")
     sale.update({
         "company": company, "customer": customers[0], "is_internal_customer": 1,
@@ -161,6 +207,8 @@ def _transfer(doc, row, warehouse, company, qty, posting):
         "batch_no": row.batch_no, "use_serial_batch_fields": 1,
     })
     sale.set_missing_values()
+    if same_group:
+        _exclude_group_vat(sale)
     sale.insert()
     sale.submit()
 
@@ -175,8 +223,12 @@ def _transfer(doc, row, warehouse, company, qty, posting):
         "warehouse": row.warehouse, "batch_no": row.batch_no,
         "serial_and_batch_bundle": None, "use_serial_batch_fields": 1,
     })
+    if same_group:
+        _exclude_group_vat(purchase)
     purchase.insert()
+    _check_invoice_totals(sale, purchase, same_group)
     purchase.submit()
+    _check_invoice_totals(sale, purchase, same_group)
     return sale.name, purchase.name
 
 
