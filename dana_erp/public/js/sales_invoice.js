@@ -2,10 +2,8 @@ if (
 	!frappe.flags.dana_sales_invoice_form_registered &&
 	!frappe.boot.dana_retained_client_scripts?.includes("Sales Invoice-Form")
 ) {
-	const hasTally = Boolean(frappe.boot.versions?.erpnext_tally);
-	const selectBatch = "select_batch";
-
 	function setPlaceOfSupply(frm) {
+		if (!frm.doc.customer_address) return;
 		frappe.db
 			.get_value("Address", frm.doc.customer_address, ["country", "emirate"])
 			.then(({ message }) => {
@@ -14,6 +12,36 @@ if (
 					message.country === "United Arab Emirates" ? message.emirate : message.country
 				);
 			});
+	}
+
+	function batchState(row) {
+		try {
+			return JSON.parse(row.repack_info || "null") || {};
+		} catch {
+			// Legacy rows can contain free text. Only recognize the new receipt format.
+			return {};
+		}
+	}
+
+	function hasPostedBatch(row) {
+		return ["posted", "review"].includes(batchState(row).dana_batch);
+	}
+
+	function showPendingTransfers(frm) {
+		const messages = [];
+		for (const row of frm.doc.items) {
+			const state = batchState(row);
+			if (state.dana_batch !== "review") continue;
+			const links = ["Sales Invoice", "Purchase Invoice", "Stock Entry"]
+				.filter((type) => state.links?.[type])
+				.map((type) => __(type) + " " + frappe.utils.get_form_link(type, state.links[type], true));
+			const reminder = state.review_price ? __("Check the agreed transfer price on both invoices.") : "";
+			messages.push([__("Row {0}", [row.idx]), reminder, ...links].filter(Boolean).join(" · "));
+		}
+		if (messages.length) {
+			messages.unshift(__("Review and save the linked drafts, then approve this invoice to submit them together."));
+			frm.set_intro(messages.join("<br>"), "orange");
+		}
 	}
 
 	frappe.ui.form.on("Sales Invoice", {
@@ -27,215 +55,146 @@ if (
 			if (frm.doctype_layout) return;
 			setPlaceOfSupply(frm);
 		},
-		after_save(frm) {
-			if (frm.doctype_layout) return;
-			frappe.call({
-				method: "dana.validations.number_in_words",
-				args: { num: frm.doc.total_taxes_and_charges },
-				callback: ({ message }) => {
-					frappe.db.set_value(
-						"Sales Invoice",
-						frm.doc.name,
-						"total_tax_in_words",
-						message
-					);
-				},
-			});
-		},
 		refresh(frm) {
-			if (frm.doctype_layout) return;
-			const grid = frm.fields_dict.items?.grid;
-			if (!hasTally && grid?.get_docfield(selectBatch)) {
-				grid.set_column_disp_in_list_view(selectBatch, false);
+			if (!frm.doctype_layout && frm.doc.docstatus === 0 && !frm.doc.__islocal) {
+				showPendingTransfers(frm);
 			}
-			if (!hasTally || frm.doc.docstatus !== 1) return;
-
-			frm.add_custom_button(__("Tally Export"), () => {
-				frappe.show_progress(__("Loading.."), __("Please wait"));
-				const url = frappe.urllib.get_full_url(
-					"/api/method/erpnext_tally.erpnext_tally.api.export_tally_xml?doc_no=" +
-						encodeURIComponent(frm.doc.name)
-				);
-				$.ajax({
-					url,
-					type: "GET",
-					success(result) {
-						if (jQuery.isEmptyObject(result)) {
-							frappe.msgprint(__("No Records for these settings."));
-						} else {
-							window.location = url;
-						}
-					},
-					complete() {
-						frappe.hide_progress();
-					},
-					error(e) {
-						frappe.msgprint(__(e.responseJSON.exception));
-					},
+			if (frm.doctype_layout || !frm.doc.amended_from || !frm.is_new()) return;
+			// Frappe copies even no_copy fields on amendment. Never reuse a cancelled batch.
+			const affected = frm.doc.items.filter(hasPostedBatch);
+			if (!affected.length) return;
+			for (const row of affected) {
+				Object.assign(row, {
+					batch_no: null,
+					serial_and_batch_bundle: null,
+					o_warehouse: null,
+					repack_info: JSON.stringify({ dana_batch: "reselect" }),
 				});
-			});
+			}
+			frm.refresh_field("items");
+			frappe.msgprint(__("Please select fresh batches for the amended rows with cancelled transfers or repacks."));
 		},
 	});
 
-	frappe.ui.form.on("Sales Invoice Item", {
-		form_render(frm, cdt, cdn) {
-			if (frm.doctype_layout || hasTally) return;
-			const row = frm.fields_dict.items?.grid?.get_row(cdn);
-			if (row?.grid_form?.fields_dict[selectBatch]) {
-				row.toggle_display(selectBatch, false);
+	function applySelection(frm, row, selected) {
+		if (!selected.length) {
+			frappe.throw(__("Please select at least one batch."));
+		}
+		const destination = row.warehouse || frm.doc.set_warehouse;
+		for (const batch of selected) {
+			const transfer = batch.company !== frm.doc.company;
+			if (transfer && !destination) {
+				frappe.throw(__("Select the receiving warehouse first."));
 			}
-		},
-		select_batch(frm, cdt, cdn) {
-			if (frm.doctype_layout || !hasTally) return;
-			const clickedRowData = locals[cdt][cdn];
-			frappe.call({
-				method: "erpnext_tally.erpnext_tally.api.get_batch_no_and_qty",
-				args: {
-					item_code: clickedRowData.item_code,
+			if (
+				(transfer || batch.item_code !== row.item_code) &&
+				(!frm.doc.update_stock || frm.doc.is_internal_customer || row.delivery_note)
+			) {
+				frappe.throw(__("Repack and inter-company selection require an external sale with Update Stock."));
+			}
+		}
+
+		// Keep the first row's identity and copy its pricing, taxes, dimensions and references.
+		const rows = selected.map((batch, index) =>
+			index === 0 ? row : frappe.model.copy_doc(row, false, frm.doc, "items")
+		);
+		selected.forEach((batch, index) => {
+			Object.assign(rows[index], {
+				sales_order: row.sales_order,
+				so_detail: row.so_detail,
+				delivery_note: row.delivery_note,
+				dn_detail: row.dn_detail,
+				o_warehouse: destination,
+				warehouse: batch.company === frm.doc.company ? batch.warehouse : destination,
+				qty: batch.qty,
+				stock_qty: batch.qty * row.conversion_factor,
+				batch_no: batch.batch_no,
+				use_serial_batch_fields: 1,
+				repack_info: JSON.stringify({
+					dana_batch: "select",
+					item_code: row.item_code,
+					batch_no: batch.batch_no,
+					warehouse: batch.warehouse,
+				}),
+			});
+		});
+		frm.dirty();
+		frm.refresh_field("items");
+		frm.cscript.calculate_taxes_and_totals();
+	}
+
+	function showBatches(frm, row, batches) {
+		const data = batches.map((batch) => ({
+			...batch,
+			qty: batch.qty / row.conversion_factor,
+		}));
+		const dialog = new frappe.ui.Dialog({
+			title: __("Select Batch"),
+			size: "large",
+			fields: [
+				{
+					fieldtype: "Data",
+					fieldname: "search",
+					label: __("Search Batch No"),
+					description: __("Saving posts repacks and internal invoices. If the transfer price or totals need review, the linked documents stay in draft. Removing a row and saving reverses its linked documents."),
+					change() {
+						const query = (dialog.get_value("search") || "").toLowerCase();
+						const table = dialog.get_field("batches");
+						table.df.data = data.filter((batch) => batch.batch_no.toLowerCase().includes(query));
+						table.grid.grid_pagination.go_to_page(1);
+						table.refresh();
+					},
 				},
-				callback: function (r) {
-					if (r.message) {
-						const tableData = r.message.map(function (i) {
-							i.qty = i.qty / clickedRowData.conversion_factor;
-							i.uom = clickedRowData.uom;
-							return i;
-						});
-						const html = `
-					<div>
-						<div style="display: flex; justify-content: space-between; align-items: center;">
-							<p style="margin: 0;fonxt-size:14px; font-weight:bold">${__("Item Code")}: ${
-							clickedRowData.item_code || ""
-						}</p>
-						</div>
-						<div style="margin-top: 15px;"></div>
-					</div>
-					`;
+				{
+					fieldtype: "Table",
+					fieldname: "batches",
+					cannot_add_rows: true,
+					cannot_delete_rows: true,
+					in_place_edit: true,
+					data,
+					fields: [
+						{ fieldname: "batch_no", label: __("Batch No"), fieldtype: "Data" },
+						{ fieldname: "item_code", label: __("Item"), fieldtype: "Data" },
+						{ fieldname: "qty", label: __("Qty ({0})", [row.uom]), fieldtype: "Float" },
+						{ fieldname: "warehouse", label: __("Warehouse"), fieldtype: "Data" },
+						{ fieldname: "company", label: __("Company"), fieldtype: "Data" },
+					].map((field) => ({ ...field, read_only: 1, in_list_view: 1, columns: 2 })),
+				},
+			],
+			primary_action_label: __("Select"),
+			primary_action() {
+				applySelection(frm, row, data.filter((batch) => batch.__checked));
+				dialog.hide();
+			},
+		});
+		dialog.show();
+	}
 
-						const dialog = new frappe.ui.Dialog({
-							title: __("Select Batch"),
-							fields: [
-								{
-									fieldtype: "HTML",
-									fieldname: "html",
-									options: html,
-								},
-								{
-									fieldtype: "Data",
-									fieldname: "batch_query",
-									label: __("Search Batch No"),
-									change: function () {
-										var text = dialog.get_field("batch_query").value;
-										dialog.get_field("item_details_table").df.data =
-											tableData.filter(function (i) {
-												return i.batch_no.includes(text);
-											});
-										dialog.get_field("item_details_table").refresh();
-									},
-								},
-								{
-									fieldtype: "Table",
-									fieldname: "item_details_table",
-									label: __("Item Details"),
-									data: tableData,
-									fields: [
-										{
-											fieldtype: "Data",
-											fieldname: "batch_no",
-											label: __("Batch No"),
-											read_only: 1,
-											in_list_view: true,
-										},
-										{
-											fieldtype: "Link",
-											fieldname: "item_code",
-											options: "Item",
-											label: __("Item Name"),
-											read_only: 1,
-											in_list_view: true,
-										},
-										{
-											fieldtype: "Float",
-											fieldname: "qty",
-											label: __("Qty"),
-											read_only: 1,
-											in_list_view: true,
-										},
-										{
-											fieldtype: "Link",
-											fieldname: "warehouse",
-											options: "Warehouse",
-											label: __("Warehouse"),
-											read_only: 1,
-											in_list_view: true,
-										},
-									],
-								},
-							],
-							primary_action: function () {
-								const values = dialog.get_values();
-								var selected_data = values.item_details_table.filter(
-									(x) => x.__checked == 1
-								);
-								if (selected_data.length > 0) {
-									frm.doc.items = frm.doc.items.filter(
-										(item) => item.name !== cdn
-									);
-									selected_data.forEach((item) => {
-										var new_item = {
-											warehouse: item.warehouse,
-											item_code: clickedRowData.item_code,
-											item_name: clickedRowData.item_name,
-											stock_uom: clickedRowData.stock_uom,
-											item_group: clickedRowData.item_group,
-											description: clickedRowData.description,
-											expense_account: clickedRowData.expense_account,
-											income_account: clickedRowData.income_account,
-											uom: clickedRowData.uom,
-											qty: item.qty,
-											actual_qty: item.qty,
-											price_list_rate: clickedRowData.price_list_rate,
-											base_price_list_rate:
-												clickedRowData.base_price_list_rate,
-											item_tax_template: clickedRowData.item_tax_template,
-											rate: clickedRowData.rate,
-											base_rate: clickedRowData.base_rate,
-											net_rate: clickedRowData.net_rate,
-											batch_no: item.batch_no,
-											conversion_factor: clickedRowData.conversion_factor,
-											sales_order: clickedRowData.sales_order,
-											so_detail: clickedRowData.so_detail,
-											cost_center: clickedRowData.cost_center,
-											o_warehouse: clickedRowData.warehouse,
-										};
+	frappe.ui.form.on("Sales Invoice Item", {
+		select_batch(frm, cdt, cdn) {
+			if (frm.doctype_layout || frm.doc.docstatus !== 0) return;
+			const row = frm.doc.items.find((item) => item.name === cdn);
+			if (!row) return;
+			if (!frm.doc.company || !row.item_code || !(row.conversion_factor > 0)) {
+				frappe.throw(__("Select the company, item and UOM before choosing a batch."));
+			}
+			if (frm.doc.is_return || row.serial_and_batch_bundle || row.serial_no) {
+				frappe.throw(__("Use the standard ERPNext selector for returns, serial numbers or existing bundles."));
+			}
+			if (hasPostedBatch(row)) {
+				frappe.throw(__("Remove this row and save before replacing its posted batch."));
+			}
 
-										if (item.item_code != clickedRowData.item_code) {
-											new_item.repack_info = JSON.stringify({
-												batch_id: item.batch_id,
-												doc_name: item.batch_no,
-												from_item: item.item_code,
-												to_item: clickedRowData.item_code,
-												old_qty: item.qty,
-												new_qty: item.qty,
-												uom: clickedRowData.uom,
-												warehouse: item.warehouse,
-											});
-										}
-										frm.add_child("items", new_item);
-									});
-								} else {
-									frappe.msgprint(__("Please select the batches from the list"));
-									return;
-								}
-
-								dialog.hide();
-								frm.refresh_field("items");
-							},
-							primary_action_label: __("Submit"),
-							size: "large",
-						});
-
-						dialog.show();
+			frappe.call({
+				method: "dana_erp.sales_invoice.get_batch_no_and_qty",
+				args: { item_code: row.item_code },
+				freeze: true,
+				callback: ({ message }) => {
+					if (!message?.length) {
+						frappe.msgprint(__("No eligible batches with available stock."));
+						return;
 					}
+					showBatches(frm, row, message);
 				},
 			});
 		},

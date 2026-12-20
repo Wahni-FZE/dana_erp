@@ -5,6 +5,7 @@ dana_erp.patches.v16_0.use_standard_vehicle_company_field
 dana_erp.patches.update_batch_client_scripts
 dana_erp.patches.update_production_plan_client_script
 dana_erp.patches.move_issue_form_to_doctype_js
+dana_erp.patches.v16_0.enable_dana_invoice_batches
 dana_erp.patches.move_sales_invoice_form_to_doctype_js
 dana_erp.patches.fix_dana_coil_stock_booked_on
 dana_erp.patches.fix_delivery_note_custom_report
