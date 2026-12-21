@@ -10,4 +10,4 @@ dana_erp.patches.move_sales_invoice_form_to_doctype_js
 dana_erp.patches.fix_dana_coil_stock_booked_on
 dana_erp.patches.fix_delivery_note_custom_report
 dana_erp.patches.enable_dana_coil_stock_prepared_report
-dana_erp.patches.v16_0.restore_dana_print_formats
+dana_erp.patches.v16_0.restore_original_print_layouts
