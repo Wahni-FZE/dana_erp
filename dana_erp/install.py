@@ -27,3 +27,17 @@ def update_client_script(previous, **changes):
 
     script.update(changes)
     script.save()
+
+
+def get_print_format_defaults():
+    return frappe.get_file_json(
+        frappe.get_app_path("dana_erp", "print_format_defaults.json")
+    )
+
+
+def install_print_formats():
+    """Seed customer-owned formats only on app installation."""
+    for definition in get_print_format_defaults():
+        name = definition["name"]
+        if not frappe.db.exists("Print Format", name):
+            frappe.get_doc({"doctype": "Print Format", **definition}).insert(set_name=name)

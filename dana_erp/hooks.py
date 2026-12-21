@@ -62,7 +62,7 @@ extend_bootinfo = "dana_erp.dana.client_script.extend_bootinfo"
 # ------------
 
 # before_install = "dana_erp.install.before_install"
-after_sync = "dana_erp.install.install_client_scripts"
+after_sync = ["dana_erp.install.install_client_scripts", "dana_erp.install.install_print_formats"]
 
 # Desk Notifications
 # ------------------
@@ -205,6 +205,8 @@ def mark_employee_attendance_custom(
         attendance.submit()
 
 
+# Keep print_format.json curated. Exporting all Print Formats would put
+# site-owned layouts back under migrate-time synchronization.
 fixtures = [
         "Custom Field",
         {
@@ -224,7 +226,6 @@ fixtures = [
                 ],
             ],
         },
-        "Print Format",
         "Workflow",
         "Tax Rule",
         {"doctype": "Role", "filters": [["name", "=", "v3"]]},
