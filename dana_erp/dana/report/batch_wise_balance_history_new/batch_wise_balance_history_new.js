@@ -16,7 +16,12 @@ frappe.query_reports["Batch-Wise Balance History New"] = {
 			"label": __("From Date"),
 			"fieldtype": "Date",
 			"width": "80",
-			"default": frappe.sys_defaults.year_start_date,
+			get default() {
+				// Set Dana's dates after route filters so Frappe won't reapply saved dates.
+				return frappe.query_report?.report_name === "DANA COIL STOCK"
+					? null
+					: frappe.sys_defaults.year_start_date;
+			},
 			"reqd": 1
 		},
 		{
@@ -24,7 +29,11 @@ frappe.query_reports["Batch-Wise Balance History New"] = {
 			"label": __("To Date"),
 			"fieldtype": "Date",
 			"width": "80",
-			"default": frappe.datetime.get_today(),
+			get default() {
+				return frappe.query_report?.report_name === "DANA COIL STOCK"
+					? null
+					: frappe.datetime.get_today();
+			},
 			"reqd": 1
 		},
 		{
@@ -69,6 +78,25 @@ frappe.query_reports["Batch-Wise Balance History New"] = {
 			}
 		},
 	],
+	"onload": function (report) {
+		if (report.report_name !== "DANA COIL STOCK") return;
+
+		const to_date = frappe.datetime.get_today();
+		const from_date = `${Number(to_date.slice(0, 4)) - 2}-01-01`;
+		// Preserve saved filters only when Frappe would normally apply the report defaults.
+		const use_defaults = report.filters.every(
+			(f) => f.value === f.default || (!f.value && !f.default)
+		);
+		if (use_defaults && !report.prepared_report_name) {
+			const saved = JSON.parse(report.report_doc.json || "{}").filters;
+			if (saved) {
+				report.set_filters({ ...saved, from_date, to_date });
+				return;
+			}
+		}
+		if (!report.get_filter_value("from_date")) report.get_filter("from_date").set_input(from_date);
+		if (!report.get_filter_value("to_date")) report.get_filter("to_date").set_input(to_date);
+	},
 	"formatter": function (value, row, column, data, default_formatter) {
 		if (column.fieldname === "batch" && data?.batch) {
 			value = frappe.utils.escape_html(data.batch);
