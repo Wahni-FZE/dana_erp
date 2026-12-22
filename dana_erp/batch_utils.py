@@ -1,4 +1,5 @@
 from collections import defaultdict
+from html import escape
 
 import frappe
 from erpnext.stock.doctype.batch.batch import get_batch_qty
@@ -96,6 +97,30 @@ def get_row_batch_quantities(row):
 
 def get_row_batch_numbers(row):
     return ", ".join(get_row_batch_quantities(row))
+
+
+def set_stock_entry_print_batches(doc, method, settings=None):
+    # Desk preview sends print_format, while printview and PDF use format.
+    if (frappe.form_dict.get("format") or frappe.form_dict.get("print_format")) != "Stock Entry-DO":
+        return
+
+    bundles = {row.serial_and_batch_bundle for row in doc.items if row.serial_and_batch_bundle}
+    if not bundles:
+        return
+
+    batches = defaultdict(dict)
+    for entry in frappe.get_all(
+        "Serial and Batch Entry",
+        filters={"parent": ("in", list(bundles)), "batch_no": ("is", "set")},
+        fields=["parent", "batch_no"],
+        order_by="parent, idx",
+    ):
+        batches[entry.parent][entry.batch_no] = None
+
+    # The classic layout hides the Batch No column if every row is empty.
+    for row in doc.items:
+        if numbers := batches.get(row.serial_and_batch_bundle):
+            row.batch_no = escape(", ".join(numbers))
 
 
 def get_row_serial_numbers(row):
