@@ -111,6 +111,7 @@ doc_events = {
         },
         "Stock Entry": {
 #                "before_insert": "dana_erp.validations.stock_entry_validation",
+                "before_print": "dana_erp.batch_utils.set_stock_entry_print_batches",
                 "before_submit": "dana_erp.validations.stock_entry_submit",
                 "on_submit":"dana_erp.validations.stock_entry_consumption",
         },

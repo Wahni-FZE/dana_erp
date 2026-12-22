@@ -62,6 +62,36 @@ class TestV16Compatibility(TestCase):
         legacy_row = {"batch_no": "TEST-LEGACY", "qty": 4}
         self.assertEqual(batch_utils.get_row_batch_quantities(legacy_row), {"TEST-LEGACY": 4})
 
+    def test_stock_entry_do_prints_distinct_batches_per_row(self):
+        entries = [
+            frappe._dict(parent="ONE", batch_no="B-2"),
+            frappe._dict(parent="ONE", batch_no="B-1"),
+            frappe._dict(parent="ONE", batch_no="B-2"),
+            frappe._dict(parent="TWO", batch_no="B-3"),
+        ]
+        for key in ("print_format", "format"):
+            doc = SimpleNamespace(items=[
+                frappe._dict(serial_and_batch_bundle="ONE"),
+                frappe._dict(serial_and_batch_bundle="TWO", batch_no="OLD"),
+                frappe._dict(batch_no="LEGACY"),
+                frappe._dict(),
+            ])
+            with (
+                self.subTest(key=key),
+                patch.object(frappe, "form_dict", {key: "Stock Entry-DO"}),
+                patch.object(frappe, "get_all", return_value=entries) as get_all,
+            ):
+                batch_utils.set_stock_entry_print_batches(doc, "before_print")
+                get_all.assert_called_once()
+                self.assertEqual([row.batch_no for row in doc.items], ["B-2, B-1", "B-3", "LEGACY", None])
+
+    def test_standard_stock_entry_print_does_not_expand_batches(self):
+        doc = SimpleNamespace(items=[frappe._dict(serial_and_batch_bundle="ONE")])
+        with patch.object(frappe, "form_dict", {"format": "Standard"}), patch.object(frappe, "get_all") as get_all:
+            batch_utils.set_stock_entry_print_batches(doc, "before_print")
+            get_all.assert_not_called()
+            self.assertIsNone(doc.items[0].batch_no)
+
     def test_sales_order_stamp_does_not_commit(self):
         order = SimpleNamespace(company="TEST-COMPANY", sales_person="TEST-SALES-PERSON")
         mapping = SimpleNamespace(salesperson_company_stamp=[
