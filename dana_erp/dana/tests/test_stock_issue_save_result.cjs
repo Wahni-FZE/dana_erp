@@ -80,3 +80,33 @@ test('a failed issue save keeps the selected Sales Order and shows the error', a
   assert.equal(result.value, 'SO-00042');
   assert.deepEqual(result.notifications, []);
 });
+
+test('the issue preview follows the selected order and ignores stale replies', async () => {
+  const start = page.indexOf('async function showSalesPerson()');
+  const lookup = page.slice(start, page.indexOf('if (window.jQuery', start));
+  const salesOrderSelect = { value: 'SO-1' };
+  const salesPerson = { value: '' };
+  const requests = [];
+  const context = {
+    salesOrderSelect, salesPerson, URLSearchParams,
+    fetch: url => new Promise(resolve => {
+      const params = new URL(url, 'https://example.invalid').searchParams;
+      assert.equal(params.get('sales_order'), salesOrderSelect.value);
+      assert.equal(params.get('include_sales_team'), '0');
+      requests.push(message => resolve({ ok: true, json: async () => ({ message }) }));
+    }),
+  };
+  runInNewContext(lookup, context);
+  const first = context.showSalesPerson();
+  salesOrderSelect.value = 'SO-2';
+  const second = context.showSalesPerson();
+  requests[1]('Second');
+  await second;
+  requests[0]('First');
+  await first;
+  assert.equal(salesPerson.value, 'Second');
+  salesOrderSelect.value = '';
+  await context.showSalesPerson();
+  assert.equal(salesPerson.value, '');
+  assert.equal(requests.length, 2);
+});

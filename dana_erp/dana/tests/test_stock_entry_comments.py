@@ -54,6 +54,20 @@ class TestStockEntryComments(TestCase):
         )
         self.assertEqual(entry.remark, "Separate remark")
 
+    def test_issue_uses_the_order_sales_person_even_if_the_client_sends_another(self):
+        entry = stock.create_material_issue({
+            **self.data,
+            "custom_sales_order_no": "SO-1",
+            "custom_salesman_name": "Other",
+        })
+
+        self.assertEqual(entry.custom_salesman, "Salesperson")
+
+    def test_issue_preview_does_not_substitute_a_sales_team_member(self):
+        with patch.object(frappe.db, "get_value", side_effect=[None, None, "Team Member"]):
+            self.assertEqual(stock.get_sales_person_by_sales_order("SO-1", include_sales_team="0"), "")
+            self.assertEqual(stock.get_sales_person_by_sales_order("SO-1"), "Team Member")
+
     def test_issue_maps_comment_and_keeps_selected_sales_order(self):
         data = {
             **self.data,
