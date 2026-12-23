@@ -365,7 +365,7 @@
    "name": "Stock Entry-custom_salesman",
    "no_copy": 0,
    "non_negative": 0,
-   "options": "User",
+   "options": "Sales Person",
    "owner": "Administrator",
    "permlevel": 0,
    "placeholder": null,

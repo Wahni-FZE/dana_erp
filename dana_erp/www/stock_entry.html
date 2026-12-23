@@ -214,21 +214,19 @@
       <h2 class="text-xl font-semibold mb-4">New Material Issue</h2>
       <form onsubmit="event.preventDefault();">
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-          <select id="issue-sales-order" class="border p-2 rounded w-full searchable-dropdown">
-            <option value="">Select Sales Order</option>
-            {% for so in sales_orders %}
-            <option value="{{ so.name }}">{{ so.name }}</option>
-            {% endfor %}
-          </select>
-
-
-          <!-- <input id="issue-salesman" value=" {{ frappe.session.user }}" type="text" class="border p-2 rounded w-full bg-gray-100" placeholder="Salesman"
-            readonly /> -->
-          <!-- <input id="issue-salesman" type="text" class="border p-2 rounded w-full bg-gray-100" placeholder="Salesman"
-            readonly /> -->
-
-
-
+          <div class="min-w-0 text-sm self-center">
+            <select id="issue-sales-order" class="border p-2 rounded w-full searchable-dropdown">
+              <option value="">Select Sales Order</option>
+              {% for so in sales_orders %}
+              <option value="{{ so.name | e }}">{{ so.name | e }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <label class="flex items-center gap-2 text-sm md:row-start-2 md:col-start-1 md:col-span-2">
+            {{ _('Sales Person') | e }}
+            <input id="issue-salesman" type="text" readonly class="flex-1 min-w-0 border p-2 rounded bg-gray-100"
+              data-empty="{{ _('Not set on Sales Order') | e }}" data-error="{{ _('Could not load Sales Person') | e }}" />
+          </label>
           <select id="issue_machine_name" class="border p-2 rounded w-full">
             <option value="">Select Machine</option>
             {% for m in machines %}
@@ -374,13 +372,34 @@
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       const salesOrderSelect = document.getElementById('issue-sales-order');
+      const salesPerson = document.getElementById('issue-salesman');
+
+      async function showSalesPerson() {
+        const order = salesOrderSelect.value;
+        salesPerson.value = '';
+        if (!order) return;
+
+        try {
+          const params = new URLSearchParams({ sales_order: order, include_sales_team: 0 });
+          const response = await fetch('/api/method/dana_erp.stock.get_sales_person_by_sales_order?' + params);
+          if (!response.ok) throw new Error(response.statusText);
+          const { message } = await response.json();
+          if (salesOrderSelect.value === order) salesPerson.value = message || salesPerson.dataset.empty;
+        } catch {
+          if (salesOrderSelect.value === order) salesPerson.value = salesPerson.dataset.error;
+        }
+      }
+
       if (window.jQuery?.fn.select2) {
         window.jQuery(salesOrderSelect).select2({
           placeholder: "Select Sales Order",
           allowClear: true,
           width: "100%"
-        });
+        }).on('change', showSalesPerson);
+      } else {
+        salesOrderSelect.addEventListener('change', showSalesPerson);
       }
+      showSalesPerson();
    
       const machineSelect = document.getElementById("machine_name");
       const operatorSelect = document.getElementById("operator_name");
@@ -829,11 +848,9 @@
         from_warehouse: items[0].s_warehouse || '',
         items: items,
         sales_order_no: salesOrderInput ? salesOrderInput.value.trim() : '',
-        salesman_name: salesmanInput ? salesmanInput.value.trim() : '',
         machine_name: machineInput ? machineInput.value.trim() : '',
         operator_name: operatorInput ? operatorInput.value.trim() : '',
         custom_sales_order_no: salesOrderInput ? salesOrderInput.value.trim() : '',
-        custom_salesman_name: salesmanInput ? salesmanInput.value.trim() : '',
         custom_machine: machineInput ? machineInput.value.trim() : '',
         custom_operator: operatorInput ? operatorInput.value.trim() : '',
         issue_comments: issueComments ? issueComments.value.trim() : ''

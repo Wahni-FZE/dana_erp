@@ -8,12 +8,12 @@ from frappe.utils import cint
 from dana_erp.batch_utils import get_batch_balances
 
 @frappe.whitelist()
-def get_sales_person_by_sales_order(sales_order):
+def get_sales_person_by_sales_order(sales_order, include_sales_team=1):
     """Fetch the Sales Person name from Sales Order"""
     if not sales_order:
         frappe.throw(_("Missing Sales Order"))
     sales_person = frappe.db.get_value("Sales Order", sales_order, "sales_person")
-    if not sales_person:
+    if not sales_person and cint(include_sales_team):
         sales_person = frappe.db.get_value(
             "Sales Team", {"parent": sales_order}, "sales_person", order_by="modified desc"
         )
