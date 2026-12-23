@@ -12,3 +12,4 @@ dana_erp.patches.fix_delivery_note_custom_report
 dana_erp.patches.enable_dana_coil_stock_prepared_report
 dana_erp.patches.v16_0.restore_original_print_layouts
 dana_erp.patches.v16_0.complete_dana_job_card_print
+dana_erp.patches.v16_0.rename_legacy_supplier_workspace
